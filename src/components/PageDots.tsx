@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 
-const SHOW_MS = 1500; // one round of the dots (index.html)
+const SHOW_MS = 700; // one fast round of the dots (.dots.fast in index.html)
 const EVENT = 'portal-page-dots';
 
 /** Called by the sidebar when another page is chosen. */
@@ -34,7 +34,7 @@ export const PageDots: React.FC<{ sidebarCollapsed: boolean }> = ({ sidebarColla
         sidebarCollapsed ? 'left-16 w-[calc(100vw-4rem)]' : 'left-64 w-[calc(100vw-16rem)]'
       }`}
     >
-      <span className="dots" aria-hidden="true"><i /><i /><i /></span>
+      <span className="dots fast" aria-hidden="true"><i /><i /><i /></span>
     </div>
   );
 };
