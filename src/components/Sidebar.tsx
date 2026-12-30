@@ -16,6 +16,7 @@ import {
   Timer,
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
+import { showPageDots } from './PageDots';
 import { useTickets } from '../context/TicketContext';
 import { NAV_ITEMS as SR_NAV_ITEMS, useSupportReviewTab, setSupportReviewTab } from '../support-review/navStore';
 
@@ -136,7 +137,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, onToggleCollapse })
   useEffect(() => () => void lastClick.current++, []);
   const go = (row: string, openPage: () => void) => {
     const click = ++lastClick.current;
-    flushSync(() => setClicked(row));
+    flushSync(() => {
+      if (row !== current) showPageDots();
+      setClicked(row);
+    });
     // Next frame draws the colour, the timer after it opens the page. Only the last of quick clicks opens.
     requestAnimationFrame(() =>
       setTimeout(() => {
@@ -160,7 +164,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, onToggleCollapse })
     }
     onToggleCollapse();
     setGroup(name);
-    if (name === 'review') openRootPage('support-review');
+    if (name === 'review') {
+      if (activePage !== 'support-review') showPageDots();
+      openRootPage('support-review');
+    }
   };
 
   const openReviewScreen = (id: string) => {

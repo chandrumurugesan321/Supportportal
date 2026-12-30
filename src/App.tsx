@@ -6,6 +6,7 @@ import { UploadModal } from './components/UploadModal';
 import { TicketDetailDrawer } from './components/TicketDetailDrawer';
 import { TicketListPage } from './pages/TicketListPage';
 import { Toast } from './components/Toast';
+import { PageDots } from './components/PageDots';
 
 import { DashboardPage } from './pages/DashboardPage';
 import { EscalationDashboardPage } from './pages/EscalationDashboardPage';
@@ -96,6 +97,8 @@ const MainPortalLayout: React.FC = () => {
           {renderActivePage()}
         </main>
       </div>
+
+      <PageDots sidebarCollapsed={sidebarCollapsed} />
 
       {/* Modals, Drawers & Toasts */}
       <UploadModal
