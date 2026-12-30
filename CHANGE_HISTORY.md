@@ -639,4 +639,5 @@ Pushed to GitHub `Gobinath1008/Support-portal` → `main`:
 - 30 Dec: the three dots follow the user's screenshot: blue #0089D1, grey #555555, green #00A859, at most 18 px, 18 px from centre to centre; two slow rounds (3 s in all).
 - 30 Dec: the dots shook at the start: the opening screen still slid up 8 px in the first 0.35 s (made for the logo). It only fades in now.
 - 30 Dec: only one eye in the password box: the one Microsoft Edge adds by itself is hidden (`::-ms-reveal`).
+- 30 Dec: the dots also jumped 3 px to the left when the loaded portal got its scrollbar behind them (seen only with a sheet loaded). The opening screen now has the full window width, so they stay in place.
 - Office Calendar has no name box and no password: anybody who can open the portal can change it. The history shows what was changed and when.
