@@ -30,7 +30,7 @@ export const TicketStatusCounts: React.FC<{ statuses: (string | undefined)[] }> 
           type="button"
           aria-expanded={all}
           onClick={() => setAll(!all)}
-          className="font-semibold text-[#006B81] hover:underline cursor-pointer whitespace-nowrap shrink-0"
+          className="font-bold text-[#006B81] hover:underline cursor-pointer whitespace-nowrap shrink-0"
         >
           {all ? 'Show less' : 'Show more'}
         </button>
