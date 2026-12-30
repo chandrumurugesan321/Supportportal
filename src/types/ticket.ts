@@ -138,5 +138,6 @@ export type PageId =
   | 'live-monitoring'
   | 'target-dates'
   | 'office-calendar'
+  | 'root-cause-nature'
   | 'ticket-list'
   | 'support-review';

@@ -16,6 +16,7 @@ import { TargetDateManagementPage } from './pages/TargetDateManagementPage';
 import { TempSolRegistryPage } from './pages/TempSolRegistryPage';
 import { ReopenStatusPage } from './pages/ReopenStatusPage';
 import { OfficeCalendarPage } from './pages/OfficeCalendarPage';
+import { RootCauseNaturePage } from './pages/RootCauseNaturePage';
 import { SupportTatPage } from './pages/SupportTatPage';
 import { TempSolAnalysisPage } from './pages/TempSolAnalysisPage';
 import { refreshCalendar } from './utils/officeCalendar';
@@ -66,6 +67,8 @@ const MainPortalLayout: React.FC = () => {
         return <TargetDateManagementPage />;
       case 'office-calendar':
         return <OfficeCalendarPage />;
+      case 'root-cause-nature':
+        return <RootCauseNaturePage />;
       case 'ticket-list':
         return <TicketListPage />;
       case 'support-review':

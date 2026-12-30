@@ -13,6 +13,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   RotateCcw,
+  SearchCheck,
   Timer,
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
@@ -37,6 +38,7 @@ const TICKET_ITEMS: { page: RootPage; label: string; icon: LucideIcon }[] = [
   { page: 'support-tat', label: 'Support Timeline', icon: ArrowRightLeft },
   { page: 'target-dates', label: 'Target Date', icon: CalendarClock },
   { page: 'office-calendar', label: 'Office Calendar', icon: CalendarDays },
+  { page: 'root-cause-nature', label: 'Root Cause Nature', icon: SearchCheck },
 ];
 
 // Opened from the Dashboard cards: Dashboard stays highlighted

@@ -56,6 +56,8 @@ export const TopHeader: React.FC = () => {
         return 'Support Timeline';
       case 'office-calendar':
         return 'Office Calendar';
+      case 'root-cause-nature':
+        return 'Root Cause Nature';
       case 'support-review': {
         const sub = SR_NAV_ITEMS.find(n => n.id === supportReviewTab)?.label;
         return sub ? `Support Review / ${sub}` : 'Support Review';
@@ -81,6 +83,7 @@ export const TopHeader: React.FC = () => {
     'temp-sol-analysis': 'Temp Sol Analysis',
     'support-tat': 'Support Timeline',
     'office-calendar': 'Office Calendar',
+    'root-cause-nature': 'Root Cause Nature',
     'support-review': 'Support Review',
   };
   const backLabel = previousPage ? PAGE_LABELS[previousPage] || 'Previous Page' : '';
