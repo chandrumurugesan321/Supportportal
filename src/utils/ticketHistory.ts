@@ -1,5 +1,4 @@
 import * as XLSX from 'xlsx';
-import { momentOf, officeMinutesBetween, type OfficeCalendar } from './officeCalendar';
 
 /** One update of a ticket, as in the history of the Ticket Status Update screen of the ticketing system. */
 export interface TicketUpdate {
@@ -17,41 +16,6 @@ export interface TicketUpdate {
 
 /** ticket number in lower case -> its updates, oldest first */
 export type TicketHistoryData = Map<string, TicketUpdate[]>;
-
-/** One stay of the ticket with a department: from the update that sent it there until the next move */
-export interface TicketStay {
-  dept: string;
-  from: Date | null; // null = from the raised date, there was no update yet
-  to: Date | null; // null = still there
-  minutes: number | null; // office time; null = closed there, or an update without a readable date
-  updates: TicketUpdate[]; // oldest first
-}
-
-/**
- * The way of a ticket through the departments, oldest first. `made` = when the sheet was made (the present stay counts until then), null for closed tickets.
- * `total` = Overall Aging of an open ticket: the part before the first update is with Support, as in Pending Path, so all stays together give the total.
- */
-export function ticketStays(updates: TicketUpdate[], calendar: OfficeCalendar, made: Date | null, total: number | null): TicketStay[] {
-  const stays: TicketStay[] = [];
-  updates.forEach(u => {
-    const dept = u.action || 'Not assigned';
-    const last = stays[stays.length - 1];
-    if (last?.dept === dept) last.updates.push(u);
-    else stays.push({ dept, from: momentOf(u.on), to: null, minutes: null, updates: [u] });
-  });
-  stays.forEach((s, i) => {
-    const next = stays[i + 1];
-    s.to = next ? next.from : null;
-    const end = next ? next.from : made;
-    s.minutes = s.from && end ? officeMinutesBetween(calendar, s.from, end) : null;
-  });
-  if (total !== null && stays.length > 0 && stays.every(s => s.minutes !== null)) {
-    const before = total - stays.reduce((n, s) => n + s.minutes!, 0);
-    if (before > 0 && stays[0].dept === 'Support') stays[0].minutes! += before;
-    else if (before > 0) stays.unshift({ dept: 'Support', from: null, to: stays[0].from, minutes: before, updates: [] });
-  }
-  return stays;
-}
 
 /**
  * The comments can hold passwords and client contacts, and the portal has no login.
