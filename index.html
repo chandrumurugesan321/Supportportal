@@ -8,27 +8,39 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Tactive Support Dashboard</title>
     <link rel="preload" as="image" href="/tactive-logo.png" />
+    <script>
+      // Not logged in on this browser: the password page comes first, without the opening screen (src/utils/splash.ts)
+      try { if (localStorage.getItem('portal_logged_in') !== '1') document.documentElement.classList.add('password-first'); } catch (e) {}
+    </script>
     <style>
       /* Opening screen in the colours of the portal (sidebar, buttons), see src/utils/splash.ts */
       /* Montserrat Bold, only the letters of "SUPPORT PORTAL" */
       @font-face { font-family: "Splash"; font-weight: 700; src: url(data:font/woff2;base64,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) format("woff2"); }
       #splash { position: fixed; inset: 0; z-index: 1000; background: #F4F6F8; }
+      .password-first #splash { display: none; }
       #splash.done { opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility 0s .25s; }
       #splash div { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 16px; background: #F4F6F8; animation: splash-in .35s ease-out both; }
       #splash img { width: min(300px, 60vw); height: auto; mix-blend-mode: multiply; }
-      #splash p { display: flex; align-items: center; gap: 14px; margin: 22px 0 0; font: 700 20px/1.3 Splash, "Segoe UI", sans-serif; letter-spacing: .1em; white-space: nowrap; text-transform: uppercase; color: #0F2530; }
-      #splash em { font-style: normal; }
-      #splash b { display: inline-block; }
-      #splash b::first-letter { font-size: 1.45em; color: #006B81; }
-      #splash p::before, #splash p::after { content: ""; width: 38px; height: 2px; background: linear-gradient(90deg, transparent, #006B81); }
-      #splash p::after { margin-left: -.1em; transform: scaleX(-1); }
-      @media (max-width: 420px) { #splash p { font-size: 16px; gap: 10px; } #splash p::before, #splash p::after { width: 18px; } }
+      /* The name with a line on each side: opening screen and password page (LoginGate.tsx) */
+      .portal-name { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 22px 0 0; font: 700 20px/1.3 Splash, "Segoe UI", sans-serif; letter-spacing: .1em; white-space: nowrap; text-transform: uppercase; color: #0F2530; }
+      .portal-name em { font-style: normal; }
+      .portal-name b { display: inline-block; }
+      .portal-name b::first-letter { font-size: 1.45em; color: #006B81; }
+      .portal-name::before, .portal-name::after { content: ""; width: 38px; height: 2px; background: linear-gradient(90deg, transparent, #006B81); }
+      .portal-name::after { margin-left: -.1em; transform: scaleX(-1); }
+      .portal-name.small { font-size: 17px; gap: 11px; }
+      .portal-name.small::before, .portal-name.small::after { width: 28px; }
+      @media (max-width: 420px) { .portal-name, .portal-name.small { font-size: 16px; gap: 10px; } .portal-name::before, .portal-name::after, .portal-name.small::before, .portal-name.small::after { width: 18px; } }
+      /* After the password: only the dots, because the password page has just shown the logo and the name */
+      #splash.dots-only img, #splash.dots-only p { display: none; }
+      #splash.dots-only span { margin-top: 0; gap: 16px; }
+      #splash.dots-only i { width: 18px; height: 18px; }
       #splash span { display: flex; gap: 11px; margin-top: 26px; }
-      #splash i { width: 11px; height: 11px; border-radius: 50%; background: #0F2530; animation: splash-dot 1.05s ease-in-out infinite; }
+      #splash i { width: 11px; height: 11px; border-radius: 50%; background: #0F2530; animation: splash-dot 1.05s ease-in-out infinite both; }
       #splash i:nth-child(2) { background: #006B81; animation-delay: .17s; }
       #splash i:nth-child(3) { background: #3CC3DC; animation-delay: .34s; }
       @keyframes splash-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-      @keyframes splash-dot { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-12px); } }
+      @keyframes splash-dot { 0%, 70%, 100% { transform: scale(.5); } 35% { transform: scale(1.3); } }
       @media (prefers-reduced-motion: reduce) { #splash * { animation: none !important; } }
     </style>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -39,14 +51,10 @@
     <div id="splash" role="status">
       <div>
         <img src="/tactive-logo.png" width="720" height="240" alt="Tactive - Practising Values" />
-        <p><em><b>Support</b> <b>Portal</b></em></p>
+        <p class="portal-name"><em><b>Support</b> <b>Portal</b></em></p>
         <span aria-hidden="true"><i></i><i></i><i></i></span>
       </div>
     </div>
-    <script>
-      // Not logged in on this browser: the password page comes first, the opening screen after it (src/utils/splash.ts)
-      try { if (localStorage.getItem('portal_logged_in') !== '1') document.getElementById('splash').style.display = 'none'; } catch (e) {}
-    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
