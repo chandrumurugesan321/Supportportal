@@ -43,6 +43,10 @@
         <span aria-hidden="true"><i></i><i></i><i></i></span>
       </div>
     </div>
+    <script>
+      // Not logged in on this browser: the password page comes first, the opening screen after it (src/utils/splash.ts)
+      try { if (localStorage.getItem('portal_logged_in') !== '1') document.getElementById('splash').style.display = 'none'; } catch (e) {}
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

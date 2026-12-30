@@ -3,7 +3,7 @@ let timer: number | undefined;
 
 /**
  * The opening screen (logo, "Support Portal") for 1.5 seconds. It is in index.html, so it is there before the portal itself has loaded.
- * Shown when the portal is opened or refreshed and after a sheet was uploaded.
+ * Shown after the password, when the portal is opened or refreshed while logged in, and after a sheet was uploaded.
  */
 export const playSplash = (already = 0) => {
   const el = document.getElementById('splash');
@@ -17,6 +17,23 @@ export const playSplash = (already = 0) => {
     el.style.display = '';
   }
   timer = window.setTimeout(() => el.classList.add('done'), Math.max(0, SHOW_MS - already));
+};
+
+// Remembers that this browser is logged in, only to decide what index.html shows first: the opening screen or the
+// password page. It gives no access; the server decides that.
+const HINT = 'portal_logged_in';
+export const isLoginRemembered = () => {
+  try { return localStorage.getItem(HINT) === '1'; } catch { return false; }
+};
+export const rememberLogin = (yes: boolean) => {
+  try { if (yes) localStorage.setItem(HINT, '1'); else localStorage.removeItem(HINT); } catch { /* storage switched off */ }
+};
+
+/** Takes the opening screen away at once: the password page comes first, the opening screen after the password. */
+export const hideSplash = () => {
+  window.clearTimeout(timer);
+  const el = document.getElementById('splash');
+  if (el) el.style.display = 'none';
 };
 
 /** On opening the page: the time the portal needed to load is part of the 1.5 seconds, not added to them. */

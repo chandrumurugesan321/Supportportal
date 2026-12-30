@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { LOCKED_EVENT } from '../utils/cloudSync';
+import { hideSplash, isLoginRemembered, playSplash, rememberLogin } from '../utils/splash';
 
 type State = 'checking' | 'open' | 'locked' | 'offline';
 
@@ -12,23 +13,35 @@ export const LoginGate: React.FC<{ children: React.ReactNode }> = ({ children })
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
+  const lock = useCallback(() => {
+    rememberLogin(false);
+    hideSplash();
+    setState('locked');
+  }, []);
+  const open = useCallback(() => {
+    rememberLogin(true);
+    setState('open');
+  }, []);
+
   const check = useCallback(async () => {
     setState('checking');
     try {
       const res = await fetch('/api/login', { cache: 'no-store' });
       if (!res.ok) throw new Error();
-      setState((await res.json()).loggedIn ? 'open' : 'locked');
+      if (!(await res.json()).loggedIn) return lock();
+      if (!isLoginRemembered()) playSplash(); // not shown yet by index.html
+      open();
     } catch {
+      hideSplash();
       setState('offline');
     }
-  }, []);
+  }, [lock, open]);
 
   useEffect(() => { void check(); }, [check]);
   useEffect(() => {
-    const lock = () => setState('locked');
     window.addEventListener(LOCKED_EVENT, lock);
     return () => window.removeEventListener(LOCKED_EVENT, lock);
-  }, []);
+  }, [lock]);
 
   const logIn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,7 +55,8 @@ export const LoginGate: React.FC<{ children: React.ReactNode }> = ({ children })
       });
       if (res.ok) {
         setPassword('');
-        setState('open');
+        playSplash();
+        open();
       } else {
         setError(res.status === 401 ? 'Wrong password. Try again.' : (await res.json()).error || 'Could not log in. Try again.');
       }
@@ -53,7 +67,7 @@ export const LoginGate: React.FC<{ children: React.ReactNode }> = ({ children })
   };
 
   if (state === 'open') return <>{children}</>;
-  if (state === 'checking') return null; // the opening screen is shown meanwhile
+  if (state === 'checking') return null; // the opening screen, or an empty page before the password page
 
   return (
     <main className="min-h-screen bg-[#F4F6F8] flex items-center justify-center p-4">
