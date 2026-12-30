@@ -11,16 +11,26 @@ export default {
       serif: ['Inter', 'system-ui', 'sans-serif'],
       mono: ['Inter', 'system-ui', 'sans-serif'],
     },
-    // Fixed type scale (px) used everywhere
+    // One type scale for the whole app: the fonts of the Total Tickets card (user). Several names give the same size on purpose,
+    // so a page cannot get a size of its own.
     fontSize: {
-      xs: ['11px', { lineHeight: '16px' }],
-      sm: ['13px', { lineHeight: '18px' }],
-      base: ['14px', { lineHeight: '20px' }],
-      lg: ['16px', { lineHeight: '24px' }],
-      xl: ['18px', { lineHeight: '26px' }],
-      '2xl': ['22px', { lineHeight: '28px' }],
-      '3xl': ['26px', { lineHeight: '32px' }],
-      '4xl': ['30px', { lineHeight: '36px' }],
+      xs: ['11px', { lineHeight: '16px' }], // all text: tables, labels, filters, buttons
+      sm: ['11px', { lineHeight: '18px' }], // the same, for text of several lines
+      base: ['14px', { lineHeight: '20px' }], // titles of cards and sections
+      lg: ['14px', { lineHeight: '20px' }],
+      xl: ['18px', { lineHeight: '26px' }], // page title
+      '2xl': ['22px', { lineHeight: '28px' }], // large counts
+      '3xl': ['22px', { lineHeight: '28px' }],
+      '4xl': ['22px', { lineHeight: '28px' }],
+    },
+    fontWeight: {
+      light: '500',
+      normal: '500',
+      medium: '500', // all text
+      semibold: '600', // names, buttons, labels of filters
+      bold: '700', // counts, titles, table heads
+      extrabold: '700',
+      black: '700',
     },
     extend: {
       colors: {

@@ -22,7 +22,7 @@ export const DepartmentPath: React.FC<{ path: string }> = ({ path }) => {
         <li key={i} className="flex items-center gap-3 leading-4">
           {i > 0 && <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />}
           <div>
-            <div className="text-[11px] font-normal text-slate-500">{name}</div>
+            <div className="text-xs font-normal text-slate-500">{name}</div>
             <div className="font-bold text-slate-900">{time}</div>
           </div>
         </li>

@@ -107,10 +107,10 @@ export default function ClientDetailsPage() {
           {/* Left Big Circle: Total Clients */}
           <div className="lg:col-span-4 flex justify-center">
             <div className="w-56 h-56 sm:w-64 sm:h-64 rounded-full bg-[#b8dbac] border-2 border-[#234d32] flex flex-col items-center justify-center shadow-xs">
-              <span className="text-6xl font-bold text-[#1f5132] tabular-nums leading-none">
+              <span className="text-2xl font-bold text-[#1f5132] tabular-nums leading-none">
                 {totalClients}
               </span>
-              <span className="mt-3 text-lg font-medium text-[#1f5132]">
+              <span className="mt-2 text-xs font-medium text-[#1f5132]">
                 Total Clients
               </span>
             </div>

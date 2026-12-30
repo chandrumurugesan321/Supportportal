@@ -484,12 +484,12 @@ export const EscalationDashboardPage: React.FC<EscalationDashboardPageProps> = (
             <span className="text-xs font-semibold text-slate-500 block">
               Total Escalations
             </span>
-            <span className="text-xl font-black text-slate-900">{totalSheetCount}</span>
+            <span className="text-2xl font-black text-slate-900">{totalSheetCount}</span>
             <div className="flex items-center justify-between mt-0.5">
               <span className="text-xs text-slate-500 block">
                 {totalSheetCount} in {activeDay === 'wednesday' ? 'Wednesday' : 'Friday'} Excel sheet
               </span>
-              <span className="text-xs font-bold text-[#006B81] group-hover:underline">
+              <span className="text-xs font-bold text-[#006B81] group-hover:underline whitespace-nowrap shrink-0 self-end">
                 Register ↓
               </span>
             </div>
@@ -512,7 +512,7 @@ export const EscalationDashboardPage: React.FC<EscalationDashboardPageProps> = (
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between gap-1">
-              <span className="text-xs font-semibold text-slate-700 block truncate">
+              <span className="text-xs font-semibold text-slate-700 block">
                 With Target Date Overdue
               </span>
               <span className="text-xs font-bold text-white bg-slate-900 px-2 py-0.5 rounded-full shrink-0">
@@ -520,7 +520,7 @@ export const EscalationDashboardPage: React.FC<EscalationDashboardPageProps> = (
               </span>
             </div>
             <div className="flex items-baseline gap-1.5 mt-0.5">
-              <span className="text-xl font-black text-slate-900">
+              <span className="text-2xl font-black text-slate-900">
                 {withTargetDateOverdueTickets.length}
               </span>
               <span className="text-xs text-slate-400">/ {syncedCount} tickets</span>
@@ -529,7 +529,7 @@ export const EscalationDashboardPage: React.FC<EscalationDashboardPageProps> = (
               <span className="text-xs text-slate-500 font-medium block">
                 Target date crossed
               </span>
-              <span className="text-xs font-bold text-[#006B81] group-hover:underline flex items-center gap-0.5">
+              <span className="text-xs font-bold text-[#006B81] group-hover:underline whitespace-nowrap shrink-0 self-end flex items-center gap-0.5">
                 View Details →
               </span>
             </div>
@@ -551,7 +551,7 @@ export const EscalationDashboardPage: React.FC<EscalationDashboardPageProps> = (
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between gap-1">
-              <span className="text-xs font-semibold text-slate-700 block truncate">
+              <span className="text-xs font-semibold text-slate-700 block">
                 Without Target Date
               </span>
               <span className="text-xs font-bold text-[#006B81] bg-[#E6F3F6] px-2 py-0.5 rounded-full border border-[#006B81]/30 shrink-0">
@@ -559,7 +559,7 @@ export const EscalationDashboardPage: React.FC<EscalationDashboardPageProps> = (
               </span>
             </div>
             <div className="flex items-baseline gap-1.5 mt-0.5">
-              <span className="text-xl font-black text-slate-900">
+              <span className="text-2xl font-black text-slate-900">
                 {withoutTargetDateTickets.length}
               </span>
               <span className="text-xs text-slate-400">/ {syncedCount} tickets</span>
@@ -568,7 +568,7 @@ export const EscalationDashboardPage: React.FC<EscalationDashboardPageProps> = (
               <span className="text-xs text-slate-500 font-medium block">
                 Target date not committed
               </span>
-              <span className="text-xs font-bold text-[#006B81] group-hover:underline flex items-center gap-0.5">
+              <span className="text-xs font-bold text-[#006B81] group-hover:underline whitespace-nowrap shrink-0 self-end flex items-center gap-0.5">
                 View Details →
               </span>
             </div>

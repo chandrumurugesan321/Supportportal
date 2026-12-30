@@ -56,7 +56,7 @@ const L = {
 
 const SectionLabel = ({ open, children }: { open: boolean; children: React.ReactNode }) =>
   open ? (
-    <p className={`px-3 pt-4 pb-1.5 text-[11px] font-semibold ${L.section}`}>{children}</p>
+    <p className={`px-3 pt-4 pb-1.5 text-xs font-semibold ${L.section}`}>{children}</p>
   ) : (
     <div className={`mx-3 my-2.5 h-px ${L.rule}`} />
   );
@@ -89,7 +89,7 @@ const MenuRow = ({
       aria-label={label}
       aria-current={active && !isGroup ? 'page' : undefined}
       aria-expanded={isGroup ? open && expanded : undefined}
-      className={`group relative flex items-center rounded-lg text-[13px] cursor-pointer ${FOCUS} ${
+      className={`group relative flex items-center rounded-lg text-xs cursor-pointer ${FOCUS} ${
         open ? 'w-full h-9 gap-2 px-2.5 text-left' : 'w-10 h-10 mx-auto justify-center'
       } ${look}`}
     >
@@ -265,7 +265,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, onToggleCollapse })
       {/* Footer (stays in place) */}
       <div
         title={`Support Portal, version ${VERSION}`}
-        className={`shrink-0 h-10 flex items-center border-t text-[11px] whitespace-nowrap ${L.line} ${L.foot} ${
+        className={`shrink-0 h-10 flex items-center border-t text-xs whitespace-nowrap ${L.line} ${L.foot} ${
           open ? 'justify-between px-5' : 'justify-center'
         }`}
       >

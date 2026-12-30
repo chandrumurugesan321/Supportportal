@@ -13,7 +13,7 @@ const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, ch
 
 const Block: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
   <section>
-    <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
+    <h3 className="text-base font-semibold text-slate-900">{title}</h3>
     <div className="mt-2 text-sm text-slate-700 leading-relaxed whitespace-pre-wrap break-words">{children}</div>
   </section>
 );
@@ -76,7 +76,7 @@ export const TicketDetailDrawer: React.FC = () => {
       <div role="dialog" aria-modal="true" aria-label={`Ticket ${t.ticketNo}`} className="w-full max-w-3xl bg-white h-full shadow-2xl flex flex-col border-l border-slate-200 animate-slideLeft">
         <header className="px-6 py-5 border-b border-slate-200">
           <div className="flex items-start justify-between gap-4">
-            <h2 className="pt-1.5 text-lg font-bold text-slate-900">{t.ticketNo}</h2>
+            <h2 className="pt-1.5 text-xl font-bold text-slate-900">{t.ticketNo}</h2>
             <button
               type="button"
               aria-label="Close"
@@ -106,22 +106,16 @@ export const TicketDetailDrawer: React.FC = () => {
             <Row label="Root Cause Nature">{causeReason || 'Not entered yet'}</Row>
           </dl>
 
-          <Block title="Description">{description.join('\n\n') || '—'}</Block>
-
-          <Block title="Root Cause">
-            {causeText || <span className="text-slate-500">{updates === null ? 'Loading…' : updates.length > 0 ? 'Not entered yet.' : NO_HISTORY}</span>}
-          </Block>
-
           <section>
-            <h3 className="text-sm font-semibold text-slate-900">Time with each department</h3>
+            <h3 className="text-base font-semibold text-slate-900">Time with each department</h3>
             {aging ? (
               <>
                 <table className="mt-2 w-full text-sm tabular-nums">
                   <thead>
                     <tr className="text-xs text-slate-500 border-b border-slate-200">
-                      <th className="py-2 text-left font-medium">Department</th>
-                      <th className="py-2 text-right font-medium">Times</th>
-                      <th className="py-2 text-right font-medium">Time spent</th>
+                      <th className="py-2 text-left font-semibold">Department</th>
+                      <th className="py-2 text-right font-semibold">Times</th>
+                      <th className="py-2 text-right font-semibold">Time spent</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -150,6 +144,12 @@ export const TicketDetailDrawer: React.FC = () => {
               </p>
             )}
           </section>
+
+          <Block title="Description">{description.join('\n\n') || '—'}</Block>
+
+          <Block title="Root Cause">
+            {causeText || <span className="text-slate-500">{updates === null ? 'Loading…' : updates.length > 0 ? 'Not entered yet.' : NO_HISTORY}</span>}
+          </Block>
         </div>
       </div>
     </div>

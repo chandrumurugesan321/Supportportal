@@ -36,7 +36,7 @@ interface NatureChipsProps {
 export const NatureChips: React.FC<NatureChipsProps> = ({ defect, dataUpdate, others = 0, onPick, active }) => {
   const counts = { defect, dataUpdate };
   return (
-    <span className="flex flex-wrap items-center gap-1.5 text-[11px] leading-4 font-semibold tabular-nums whitespace-nowrap">
+    <span className="flex flex-wrap items-center gap-1.5 text-xs leading-4 font-semibold tabular-nums whitespace-nowrap">
       {CHIPS.map(c => (
         <span
           key={c.key}

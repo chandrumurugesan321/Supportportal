@@ -146,14 +146,14 @@ export const LoginGate: React.FC<{ children: React.ReactNode }> = ({ children })
         {state === 'offline' ? (
           <div className="mt-6 text-center">
             <p role="alert" className="text-sm text-slate-600">The portal did not answer. Check the network and try again.</p>
-            <button type="button" onClick={() => void check()} className="mt-5 w-full h-[46px] rounded-[10px] bg-[#006B81] text-white text-[15px] font-semibold hover:bg-[#005567] transition-colors cursor-pointer">
+            <button type="button" onClick={() => void check()} className="mt-5 w-full h-[46px] rounded-[10px] bg-[#006B81] text-white text-base font-semibold hover:bg-[#005567] transition-colors cursor-pointer">
               Try again
             </button>
           </div>
         ) : (
           <form onSubmit={logIn} className="mt-[30px]" noValidate>
             {idle && <p role="status" className="mb-4 text-center text-sm text-slate-600">{idle}</p>}
-            <label htmlFor="portal-password" className="block text-[13px] font-semibold text-slate-700">Password</label>
+            <label htmlFor="portal-password" className="block text-xs font-semibold text-slate-700">Password</label>
             <div className="relative mt-[7px]">
               <Lock aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 w-[17px] h-[17px] text-slate-500 pointer-events-none" />
               <input
@@ -166,7 +166,7 @@ export const LoginGate: React.FC<{ children: React.ReactNode }> = ({ children })
                 autoFocus
                 aria-invalid={Boolean(error)}
                 aria-describedby={error ? 'portal-password-error' : undefined}
-                className={`w-full h-[46px] pl-[42px] pr-11 rounded-[10px] border bg-white text-[15px] text-slate-900 placeholder:text-slate-500 outline-none transition-shadow focus:ring-4 focus:ring-[#006B81]/15 ${error ? 'border-rose-400' : 'border-slate-300 focus:border-[#006B81]'}`}
+                className={`w-full h-[46px] pl-[42px] pr-11 rounded-[10px] border bg-white text-base text-slate-900 placeholder:text-slate-500 outline-none transition-shadow focus:ring-4 focus:ring-[#006B81]/15 ${error ? 'border-rose-400' : 'border-slate-300 focus:border-[#006B81]'}`}
               />
               <button
                 type="button"
@@ -182,14 +182,14 @@ export const LoginGate: React.FC<{ children: React.ReactNode }> = ({ children })
             <button
               type="submit"
               disabled={busy}
-              className="mt-[18px] w-full h-[46px] rounded-[10px] bg-[#006B81] text-white text-[15px] font-semibold inline-flex items-center justify-center gap-2 hover:bg-[#005567] transition-colors cursor-pointer disabled:opacity-80 disabled:cursor-wait"
+              className="mt-[18px] w-full h-[46px] rounded-[10px] bg-[#006B81] text-white text-base font-semibold inline-flex items-center justify-center gap-2 hover:bg-[#005567] transition-colors cursor-pointer disabled:opacity-80 disabled:cursor-wait"
             >
               {busy && <Loader2 className="w-4 h-4 animate-spin" />}
               {busy ? 'Checking…' : 'Open portal'}
             </button>
           </form>
         )}
-        <p className="mt-[22px] text-center text-[12.5px] text-slate-500">For the Tactive team only</p>
+        <p className="mt-[22px] text-center text-xs text-slate-500">For the Tactive team only</p>
       </div>
       </div>
     </main>

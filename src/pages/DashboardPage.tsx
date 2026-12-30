@@ -284,7 +284,7 @@ export const DashboardPage: React.FC = () => {
           }}
           rightContent={
             // three lines beside the total; the negative margin keeps the card as high as the others
-            <div className="-mt-2.5 text-[11px] leading-4 font-semibold tabular-nums whitespace-nowrap text-slate-600">
+            <div className="-mt-2.5 text-xs leading-4 font-semibold tabular-nums whitespace-nowrap text-slate-600">
               {[
                 ...solvedSplit.solved.map(({ dept, list }) => ({
                   label: dept,
@@ -367,7 +367,7 @@ export const DashboardPage: React.FC = () => {
           onClick={() => setActivePage('daily-reports')}
           topContent={<NatureChips defect={dashboardKpis.yesterdayDefect} dataUpdate={dashboardKpis.yesterdayDataUpdate} />}
           rightContent={
-            <div className="flex items-center gap-2.5 text-[11px] font-semibold tabular-nums text-slate-600">
+            <div className="flex items-center gap-2.5 text-xs font-semibold tabular-nums text-slate-600">
               <span title="Open" className="inline-flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
                 Open <span className="font-bold text-slate-900">{dashboardKpis.yesterdayOpen}</span>

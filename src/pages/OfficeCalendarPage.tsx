@@ -53,7 +53,7 @@ const TABS: { tab: Tab; icon: LucideIcon; on: string }[] = [
   { tab: 'Exchange', icon: ArrowLeftRight, on: 'border-[#006B81] bg-[#E6F3F6] text-[#006B81]' },
 ];
 const kindOf = (d: CalendarDay): Kind => (d.type === 'Leave' ? 'Leave' : d.timing && !d.timing.lunchStart ? 'Half Day' : 'Working');
-const Badge = ({ kind }: { kind: Kind }) => <span className={`shrink-0 px-1.5 py-0.5 rounded text-[11px] leading-none font-semibold ${KIND_LOOK[kind].badge}`}>{kind}</span>;
+const Badge = ({ kind }: { kind: Kind }) => <span className={`shrink-0 px-1.5 py-0.5 rounded text-xs leading-none font-semibold ${KIND_LOOK[kind].badge}`}>{kind}</span>;
 const isSwapText = (text: string) => /instead of (the )?(2 ?nd|second) sat/i.test(text);
 const PRIMARY = 'h-9 px-4 rounded-lg text-xs font-bold text-white bg-[#006B81] hover:bg-[#005567] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
 const PLAIN = 'h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer disabled:opacity-50';
@@ -360,8 +360,8 @@ export const OfficeCalendarPage: React.FC = () => {
           <span className={`text-sm font-bold tabular-nums ${iso === today ? 'w-6 h-6 -m-0.5 rounded-full bg-[#006B81] text-white flex items-center justify-center' : set || !leave ? 'text-slate-900' : KIND_LOOK.Leave.text}`}>{Number(iso.slice(8))}</span>
           {set && <Badge kind={kindOf(set)} />}
         </span>
-        {label && <span className={`w-full text-[11px] leading-[14px] line-clamp-2 break-words ${set ? 'font-semibold text-slate-900' : KIND_LOOK.Leave.text}`} title={label}>{label}</span>}
-        <span className="mt-auto w-full text-[11px] leading-[14px] tabular-nums">
+        {label && <span className={`w-full text-xs leading-[14px] line-clamp-2 break-words ${set ? 'font-semibold text-slate-900' : KIND_LOOK.Leave.text}`} title={label}>{label}</span>}
+        <span className="mt-auto w-full text-xs leading-[14px] tabular-nums">
           {set?.swapWith && <span className="mb-1 flex items-center gap-1 text-[#006B81] font-semibold"><ArrowLeftRight className="w-3 h-3 shrink-0" aria-hidden="true" />{dayMonth(set.swapWith).slice(5)}</span>}
           {!leave && (
             <span className={`pt-1 border-t flex flex-wrap justify-between gap-x-1 ${set ? 'border-slate-900/10 text-slate-700' : 'border-slate-100 text-slate-500'}`}>
@@ -385,7 +385,7 @@ export const OfficeCalendarPage: React.FC = () => {
     <div ref={popupRef} role="dialog" aria-label={showDay(clicked)} className="absolute z-30 bg-white rounded-xl border border-slate-200 shadow-xl">
       <div className="p-4 flex items-center gap-3">
         <span aria-hidden="true" className="w-12 shrink-0 rounded-lg border border-slate-200 overflow-hidden text-center">
-          <span className="block py-0.5 bg-[#006B81] text-white text-[11px] font-semibold">{asDate(clicked).toLocaleDateString('en-GB', { month: 'short' }).slice(0, 3)}</span>
+          <span className="block py-0.5 bg-[#006B81] text-white text-xs font-semibold">{asDate(clicked).toLocaleDateString('en-GB', { month: 'short' }).slice(0, 3)}</span>
           <span className="block py-1 text-lg leading-6 font-bold text-slate-900 tabular-nums">{Number(clicked.slice(8))}</span>
         </span>
         <div className="min-w-0 flex-1">
@@ -400,7 +400,7 @@ export const OfficeCalendarPage: React.FC = () => {
 
       <div role="group" aria-label="Type" className="px-4 grid grid-cols-4 gap-1.5">
         {TABS.map(({ tab: t, icon: Icon, on }) => (
-          <button key={t} type="button" aria-pressed={tab === t} onClick={() => chooseTab(t)} className={`h-14 rounded-lg border flex flex-col items-center justify-center gap-1 text-[11px] font-semibold cursor-pointer transition-colors ${tab === t ? on : 'border-slate-200 text-slate-600 hover:border-slate-400'}`}>
+          <button key={t} type="button" aria-pressed={tab === t} onClick={() => chooseTab(t)} className={`h-14 rounded-lg border flex flex-col items-center justify-center gap-1 text-xs font-semibold cursor-pointer transition-colors ${tab === t ? on : 'border-slate-200 text-slate-600 hover:border-slate-400'}`}>
             <Icon className="w-4 h-4" aria-hidden="true" />{t}
           </button>
         ))}
@@ -464,12 +464,12 @@ export const OfficeCalendarPage: React.FC = () => {
             <>
               <div className={`grid grid-cols-[1fr_auto_1fr] items-stretch gap-2 ${givesLeave ? '' : '[&>*:first-child]:order-3 [&>*:nth-child(2)]:order-2 [&>*:last-child]:order-1'}`}>
                 <div className={`p-2.5 rounded-lg ${KIND_LOOK[givesLeave ? 'Leave' : 'Working'].soft}`}>
-                  <span className={`block text-[11px] font-semibold ${KIND_LOOK[givesLeave ? 'Leave' : 'Working'].text}`}>{givesLeave ? 'Leave' : kind}</span>
+                  <span className={`block text-xs font-semibold ${KIND_LOOK[givesLeave ? 'Leave' : 'Working'].text}`}>{givesLeave ? 'Leave' : kind}</span>
                   <span className="mt-1.5 h-8 flex items-center font-bold text-slate-900 tabular-nums">{dayMonth(swapDay)}</span>
                 </div>
                 <ArrowLeftRight className="w-4 h-4 self-center text-slate-400" aria-hidden="true" />
                 <div className={`p-2.5 rounded-lg ${KIND_LOOK[givesLeave ? 'Working' : 'Leave'].soft}`}>
-                  <span className={`block text-[11px] font-semibold ${KIND_LOOK[givesLeave ? 'Working' : 'Leave'].text}`}>{givesLeave ? 'Working' : 'Leave'}</span>
+                  <span className={`block text-xs font-semibold ${KIND_LOOK[givesLeave ? 'Working' : 'Leave'].text}`}>{givesLeave ? 'Working' : 'Leave'}</span>
                   <select aria-label="Exchange with" value={partner} onChange={e => choosePartner(e.target.value)} className={`${FILTER_CONTROL} mt-1.5 w-full !px-1 !bg-white !font-bold tabular-nums`}>
                     {[...new Set([...partners, partner])].sort().map(d => <option key={d} value={d}>{dayMonth(d)}</option>)}
                   </select>
