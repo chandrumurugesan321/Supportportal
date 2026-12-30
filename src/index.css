@@ -25,6 +25,9 @@
   }
 }
 
+/* Microsoft Edge adds its own eye to a password box; the password page has one already */
+input::-ms-reveal { display: none; }
+
 @keyframes fadeIn {
   from { opacity: 0; }
   to { opacity: 1; }
