@@ -32,7 +32,7 @@
       #splash i { width: 18px; height: 18px; border-radius: 50%; background: #0089D1; animation: splash-dot 1.5s ease-in-out infinite both; }
       #splash i:nth-child(2) { background: #555555; animation-delay: .2s; }
       #splash i:nth-child(3) { background: #00A859; animation-delay: .4s; }
-      @keyframes splash-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+      @keyframes splash-in { from { opacity: 0; } to { opacity: 1; } }
       @keyframes splash-dot { 0%, 70%, 100% { transform: scale(.35); } 35% { transform: scale(1); } }
       @media (prefers-reduced-motion: reduce) { #splash * { animation: none !important; } }
     </style>

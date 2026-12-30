@@ -637,4 +637,5 @@ Pushed to GitHub `Gobinath1008/Support-portal` → `main`:
 - 30 Dec: the opening screen has only the three dots now, everywhere: after the password, at opening / refresh and after an upload (user); logo and name removed from it. The name with the side lines is only on the password page.
 - 30 Dec: every new tab asks for the password again (user); a refresh in the same tab does not. The tab remembers it in `sessionStorage`, and the login cookie now ends when the browser is closed (7 days at the latest).
 - 30 Dec: the three dots follow the user's screenshot: blue #0089D1, grey #555555, green #00A859, at most 18 px, 18 px from centre to centre; two slow rounds (3 s in all).
+- 30 Dec: the dots shook at the start: the opening screen still slid up 8 px in the first 0.35 s (made for the logo). It only fades in now.
 - Office Calendar has no name box and no password: anybody who can open the portal can change it. The history shows what was changed and when.
