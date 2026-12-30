@@ -646,4 +646,5 @@ Pushed to GitHub `Gobinath1008/Support-portal` → `main`:
 - 30 Dec: five of the seven online files of a Dashboard Sheet are saved as one (`portal/sheet.json`, see `SHEET_PARTS` in `cloudSync.ts`): a computer needs 4 requests for a new sheet, not 8. Only when the sheet has all five parts; otherwise, or when saving it fails, they are saved singly as before. The older single files are still read when they are newer.
 - 30 Dec: the History tab of the ticket details was removed (user). The Ticket History tab of the sheet is still read, for the Root Cause text only, and stays in the browser.
 - 30 Dec: one type scale for all pages (user), set in `tailwind.config.js`: as in the Total Tickets card: text 11 px medium, names semibold, counts bold 22 px; card titles 14, page title 18. Ticket details: Time with each department stands above Description.
+- 30 Dec: sidebar text a little larger than the pages (13 px, pages in a group and headings 12), logo, headings, icons and footer on one left line, arrows on one right line.
 - Office Calendar has no name box and no password: anybody who can open the portal can change it. The history shows what was changed and when.

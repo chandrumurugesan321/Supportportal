@@ -51,12 +51,15 @@ const L = {
   sub: 'bg-white/10 text-white font-semibold', mark: 'bg-[#3CC3DC]', foot: 'text-slate-400',
 };
 
+// One left line (17.5 px) for the logo, headings, icons and footer; one (44 px) for the names of pages and of the pages in a group.
+// The menu is a little larger than the text of the pages (user).
+
 // The parts below stay outside Sidebar: defined inside it, React makes the whole menu again on every click
 // and the menu's scroll jumps back to the top.
 
 const SectionLabel = ({ open, children }: { open: boolean; children: React.ReactNode }) =>
   open ? (
-    <p className={`px-3 pt-4 pb-1.5 text-xs font-semibold ${L.section}`}>{children}</p>
+    <p className={`px-2.5 pt-4 pb-1.5 text-[12px] font-semibold ${L.section}`}>{children}</p>
   ) : (
     <div className={`mx-3 my-2.5 h-px ${L.rule}`} />
   );
@@ -89,8 +92,8 @@ const MenuRow = ({
       aria-label={label}
       aria-current={active && !isGroup ? 'page' : undefined}
       aria-expanded={isGroup ? open && expanded : undefined}
-      className={`group relative flex items-center rounded-lg text-xs cursor-pointer ${FOCUS} ${
-        open ? 'w-full h-9 gap-2 px-2.5 text-left' : 'w-10 h-10 mx-auto justify-center'
+      className={`group relative flex items-center rounded-lg text-[13px] cursor-pointer ${FOCUS} ${
+        open ? 'w-full h-9 gap-2.5 px-2.5 text-left' : 'w-10 h-10 mx-auto justify-center'
       } ${look}`}
     >
       <Icon className={`w-[18px] h-[18px] shrink-0 ${active && !inside ? L.iconOn : inside ? 'text-current' : L.icon}`} />
@@ -103,7 +106,7 @@ const MenuRow = ({
 };
 
 const SubMenu = ({ children }: { children: React.ReactNode }) => (
-  <div className={`ml-[19px] my-1 pl-2.5 border-l space-y-0.5 ${L.line}`}>{children}</div>
+  <div className={`ml-[17.25px] my-1 pl-2.5 border-l space-y-0.5 ${L.line}`}>{children}</div>
 );
 
 const SubRow = ({ active, label, onClick }: { active: boolean; label: string; onClick: () => void }) => (
@@ -111,11 +114,11 @@ const SubRow = ({ active, label, onClick }: { active: boolean; label: string; on
     type="button"
     onClick={onClick}
     aria-current={active ? 'page' : undefined}
-    className={`relative w-full h-8 flex items-center px-2 rounded-md text-xs text-left cursor-pointer ${FOCUS} ${
+    className={`relative w-full h-8 flex items-center pl-[8.5px] pr-0.5 rounded-md text-[12px] tracking-[-0.01em] text-left cursor-pointer ${FOCUS} ${
       active ? L.sub : L.idle
     }`}
   >
-    {active && <span className={`absolute -left-[11.5px] inset-y-1.5 w-0.5 rounded-full ${L.mark}`} />}
+    {active && <span className={`absolute -left-[10.1px] inset-y-1.5 w-0.5 rounded-full ${L.mark}`} />}
     <span className="truncate">{label}</span>
   </button>
 );
@@ -182,7 +185,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, onToggleCollapse })
       } ${collapsed && hoverOpen ? 'shadow-xl' : ''}`}
     >
       {/* Brand (stays in place) */}
-      <div className={`h-14 shrink-0 flex items-center border-b ${L.line} ${open ? 'justify-between gap-1 pl-4 pr-2.5' : 'justify-center'}`}>
+      <div className={`h-14 shrink-0 flex items-center border-b ${L.line} ${open ? 'justify-between gap-1 pl-5 pr-[12.5px]' : 'justify-center'}`}>
         {open ? (
           <>
             {/* Click the company name / logo to refresh the whole site.
