@@ -648,5 +648,5 @@ Pushed to GitHub `Gobinath1008/Support-portal` → `main`:
 - 30 Dec: one type scale for all pages (user), set in `tailwind.config.js`: as in the Total Tickets card: text 11 px medium, names semibold, counts bold 22 px; card titles 14, page title 18. Ticket details: Time with each department stands above Description.
 - 30 Dec: sidebar text a little larger than the pages (13 px, pages in a group and headings 12), logo, headings, icons and footer on one left line, arrows on one right line.
 - 30 Dec: Live Stoppage card: "Yesterday" counts the tickets whose Live Stoppage was first ticked yesterday, not raised yesterday (user); below it "Temp Sol Given" = those of them with a temp solution until now.
-- 30 Dec: status counts above the ticket tables always stand in one line; without room the smallest is left out (user). "Show more" (now a filled button) lists all.
+- 30 Dec: status counts above the ticket tables always stand in one line; the biggest count first, without room the smallest is left out (user). "Show more" (now a filled button) lists all.
 - Office Calendar has no name box and no password: anybody who can open the portal can change it. The history shows what was changed and when.
