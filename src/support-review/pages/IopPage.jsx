@@ -1,0 +1,170 @@
+import React, { useMemo } from 'react';
+import { Layers, Bug, Award, Filter } from 'lucide-react';
+import { useDashboard } from '../context/DashboardContext';
+import { useTickets } from '../../context/TicketContext';
+import { ticketListBucket } from '../../utils/ticketMetrics';
+import { getAvailableYears, filterIopRecords, aggregateTopIopCodes } from '../utils/filterAggregator';
+import KpiCard from '../components/KpiCard';
+import NoDataBanner from '../components/NoDataBanner';
+import FilterBar from '../components/FilterBar';
+
+export default function IopPage() {
+  const { data, filters, updateTabFilter, resetTabFilter } = useDashboard();
+  const records = data?.records || [];
+  const availableYears = useMemo(() => getAvailableYears(records), [records]);
+
+  const { years, months, fromDate, toDate } = filters.iop;
+  const hasFilter = Boolean(years.length > 0 || months.length > 0 || fromDate || toDate);
+
+  const filteredRecords = useMemo(() => {
+    if (!hasFilter) return [];
+    return filterIopRecords(records, { years, months, fromDate, toDate });
+  }, [records, hasFilter, years, months, fromDate, toDate]);
+
+  const { totalDefects, defectTicketNos, topIops: top5Iops } = useMemo(
+    () => aggregateTopIopCodes(filteredRecords),
+    [filteredRecords]
+  );
+
+  // A click on a count opens its tickets in the Ticket List page of the portal
+  const { allSupportTickets, setSelectedAgingBucket, setToastMessage } = useTickets();
+  const openTickets = (label, ticketNos) => {
+    const wanted = new Set(ticketNos.map((no) => no.toLowerCase()));
+    const list = allSupportTickets.filter((t) => wanted.has((t.ticketNo || '').toLowerCase().trim()));
+    if (list.length < ticketNos.length) {
+      setToastMessage(`Details found for ${list.length} of ${ticketNos.length} tickets. Upload the Dashboard Sheet again if some are missing.`);
+    }
+    if (list.length > 0) setSelectedAgingBucket(ticketListBucket(label, `IOP List – ${label}`, list));
+  };
+  const countButton = (count, label, ticketNos) =>
+    count > 0 ? (
+      <button
+        type="button"
+        onClick={() => openTickets(label, ticketNos)}
+        title="Click to see the tickets"
+        className="font-bold text-[#006B81] tabular-nums hover:underline cursor-pointer"
+      >
+        {count.toLocaleString()}
+      </button>
+    ) : (
+      '0'
+    );
+
+  if (!data) {
+    return <NoDataBanner />;
+  }
+
+  const top5Total = top5Iops.reduce((sum, item) => sum + item.count, 0);
+  const top5TicketNos = top5Iops.flatMap((item) => item.ticketNos);
+  const top5SharePct =
+    totalDefects > 0 ? ((top5Total / totalDefects) * 100).toFixed(1) : '0.0';
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-lg font-bold text-slate-900">IOP (Top 5 Defect IOP Codes)</h2>
+        <p className="mt-1 text-sm text-slate-600">
+          Select Year, Month(s), or Date Range below to view the Top 5 <strong>IOP Codes</strong> with the highest <strong>Defect</strong> counts.
+        </p>
+      </div>
+
+      {records.length > 0 && (
+        <FilterBar
+          availableYears={availableYears}
+          years={years}
+          months={months}
+          fromDate={fromDate}
+          toDate={toDate}
+          onApply={(next) => updateTabFilter('iop', next)}
+          onReset={() => resetTabFilter('iop')}
+          recordCount={filteredRecords.length}
+        />
+      )}
+
+      {!hasFilter ? (
+        <div className="bg-white rounded-xl border border-dashed border-slate-300 p-12 text-center">
+          <div className="w-12 h-12 rounded-full bg-[#E6F3F6] text-[#006B81] flex items-center justify-center mx-auto mb-3">
+            <Filter className="w-6 h-6" />
+          </div>
+          <h3 className="text-base font-semibold text-slate-900">Select a Filter to View Top 5 IOP</h3>
+          <p className="mt-1 text-sm text-slate-500 max-w-md mx-auto">
+            Choose a Year, Month(s), or Date Range above and click <strong>Apply</strong> to see the Top 5 defect IOP Codes.
+          </p>
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <KpiCard
+              title="Total Defects (Filtered)"
+              value={countButton(totalDefects, 'Total Defects', defectTicketNos)}
+              subtitle="Nature = Defect"
+              icon={Bug}
+              accent="blue"
+            />
+            <KpiCard
+              title="Top #1 IOP Code"
+              value={top5Iops[0] ? countButton(top5Iops[0].count, top5Iops[0].iopCode, top5Iops[0].ticketNos) : '0'}
+              subtitle={top5Iops[0] ? top5Iops[0].iopCode : 'No IOP Code'}
+              icon={Award}
+              accent="amber"
+            />
+            <KpiCard
+              title="Top 5 Combined"
+              value={countButton(top5Total, 'Top 5 Combined', top5TicketNos)}
+              subtitle={`${top5SharePct}% of filtered defects`}
+              icon={Layers}
+              accent="emerald"
+            />
+          </div>
+
+          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse [&_th]:border-r [&_th]:border-slate-800 [&_th:last-child]:border-r-0 [&_td]:border-r [&_td]:border-slate-200 [&_td:last-child]:border-r-0 [&_tbody_td]:h-9">
+                <thead className="bg-slate-900 text-white font-semibold text-xs sticky top-0 z-20">
+                  <tr>
+                    <th className="px-3 py-1.5">Rank</th>
+                    <th className="px-3 py-1.5 text-left">IOP Code</th>
+                    <th className="px-3 py-1.5">Defect Count</th>
+                    <th className="px-3 py-1.5">Share of Defects</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {top5Iops.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="px-3 py-6 text-center text-sm text-slate-500">
+                        No defect records with an IOP Code found for the selected filter.
+                      </td>
+                    </tr>
+                  ) : (
+                    top5Iops.map((item, index) => (
+                      <tr key={item.iopCode} className="hover:bg-[#E6F3F6]/40 transition-colors">
+                        <td className="px-3 py-1 font-medium text-slate-900">{item.rank}</td>
+                        <td className="px-3 py-1 text-left text-slate-800">
+                          {item.iopCode}
+                        </td>
+                        <td className="px-3 py-1 tabular-nums text-slate-800">
+                          {countButton(item.count, item.iopCode, item.ticketNos)}
+                        </td>
+                        <td className="px-3 py-1 font-semibold tabular-nums text-slate-800">
+                          {item.sharePct}%
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                  <tr className="bg-slate-100 font-bold text-slate-900 border-t-2 border-slate-300">
+                    <td className="px-3 py-1" />
+                    <td className="px-3 py-1 text-left">
+                      Top 5 Total
+                    </td>
+                    <td className="px-3 py-1 tabular-nums">{countButton(top5Total, 'Top 5 Combined', top5TicketNos)}</td>
+                    <td className="px-3 py-1 tabular-nums">{top5SharePct}%</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

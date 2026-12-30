@@ -1,0 +1,1287 @@
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { TicketStatusCounts } from '../components/TicketStatusCounts';
+import { TablePager, usePaging } from '../components/TablePager';
+import { useColumnFilter } from '../components/ColumnFilter';
+import { ActionText } from '../components/ActionText';
+import { TicketNoCell } from '../components/TicketNoCell';
+import { TableSearch, TableClearButton } from '../components/TableToolbar';
+import {
+  TrendingUp,
+  Upload,
+  Download,
+  FileSpreadsheet,
+  Calendar,
+  CalendarOff,
+  Search,
+  Filter,
+  CheckCircle2,
+  AlertTriangle,
+  RefreshCw,
+  X,
+  UploadCloud,
+  Sparkles,
+  Link2,
+  Users,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Loader2,
+} from 'lucide-react';
+import { useTickets } from '../context/TicketContext';
+import { EscalationTicket, EscalationDay, EscalationFileMeta } from '../types/escalation';
+import { AgingBucket, Ticket } from '../types/ticket';
+import { playSplash } from '../utils/splash';
+import { parseDateToMidnight } from '../utils/excelParser';
+import {
+  loadEscalationData,
+  saveEscalationData,
+  parseEscalationWorkbook,
+  syncEscalationWithMainTickets,
+  exportEscalationToExcel,
+  downloadSampleEscalationTemplate,
+} from '../utils/escalationParser';
+import { uploadPortalJson } from '../utils/cloudSync';
+import { StatusBadge } from '../components/StatusBadge';
+import { PriorityBadge } from '../components/PriorityBadge';
+import { SupportAgingBarChart } from '../components/charts/SupportAgingBarChart';
+import { allAgesBucket, computeAgingBuckets } from '../utils/ticketMetrics';
+import { officeDaysSince, useOfficeCalendar } from '../utils/officeCalendar';
+
+interface EscalationDashboardPageProps {
+  initialDay?: EscalationDay;
+}
+
+export const EscalationDashboardPage: React.FC<EscalationDashboardPageProps> = ({
+  initialDay = 'wednesday',
+}) => {
+  const pageOf = usePaging(`escalation-${initialDay}`);
+  const columnFilter = useColumnFilter(`escalation-${initialDay}`);
+  const pageOfModal = usePaging(`escalation-${initialDay}-popup`);
+  const modalColumnFilter = useColumnFilter(`escalation-${initialDay}-popup`);
+  const { tickets: mainTickets, allSupportTickets, ticketsDetailsAll, activePage, setActivePage, setSelectedAgingBucket, setToastMessage, actionOf } = useTickets();
+
+  // Ticket No opens the full ticket details, as in the other tables; plain text when the ticket is not in the Dashboard Sheet
+  const ticketByNo = useMemo(
+    () => new Map([...allSupportTickets, ...mainTickets].map(t => [t.ticketNo.trim().toLowerCase(), t])),
+    [allSupportTickets, mainTickets]
+  );
+  const findTicket = (ticketNo: string) => ticketByNo.get(ticketNo.trim().toLowerCase());
+  const supportSourceTickets = allSupportTickets.length > 0 ? allSupportTickets : mainTickets;
+
+  // Determine active day based on activePage or props
+  const [activeDay, setActiveDay] = useState<EscalationDay>(() => {
+    if (activePage === 'escalation-friday') return 'friday';
+    return initialDay;
+  });
+
+  useEffect(() => {
+    if (activePage === 'escalation-friday') setActiveDay('friday');
+    else if (activePage === 'escalation-wednesday') setActiveDay('wednesday');
+  }, [activePage]);
+
+  // Escalation data state for active day
+  const [escalationTickets, setEscalationTickets] = useState<EscalationTicket[]>([]);
+  const [fileMeta, setFileMeta] = useState<EscalationFileMeta | null>(null);
+
+  // Upload modal state
+  const [isUploadOpen, setIsUploadOpen] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [stagedFile, setStagedFile] = useState<File | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+
+  // Table horizontal scrolling ref & register section scroll ref
+  const tableContainerRef = useRef<HTMLDivElement>(null);
+  const registerSectionRef = useRef<HTMLDivElement>(null);
+
+  const scrollHorizontally = (delta: number) => {
+    if (tableContainerRef.current) {
+      tableContainerRef.current.scrollBy({ left: delta, behavior: 'smooth' });
+    }
+  };
+
+  const scrollToPosition = (left: number) => {
+    if (tableContainerRef.current) {
+      tableContainerRef.current.scrollTo({ left, behavior: 'smooth' });
+    }
+  };
+  const [isProcessing, setIsProcessing] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Filter states
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filterRegion, setFilterRegion] = useState('ALL');
+  const [filterPriority, setFilterPriority] = useState('ALL');
+  const [filterTeam, setFilterTeam] = useState('ALL');
+  const [filterClient, setFilterClient] = useState('ALL');
+  const [filterDept, setFilterDept] = useState('ALL');
+  const [clientQuickSearch, setClientQuickSearch] = useState('');
+  const [filterOnlyNoTargetDate, setFilterOnlyNoTargetDate] = useState(false);
+  const [filterOnlyOverdueTargetDate, setFilterOnlyOverdueTargetDate] = useState(false);
+
+  // Modal state for viewing tickets without target date or with overdue target date
+  const [targetModalMode, setTargetModalMode] = useState<'none' | 'missing' | 'overdue'>('none');
+  const [modalSearchQuery, setModalSearchQuery] = useState('');
+
+  // Listen for top-right header Upload Escalation button click
+  useEffect(() => {
+    const onOpenUpload = () => setIsUploadOpen(true);
+    window.addEventListener('open-escalation-upload', onOpenUpload);
+    return () => window.removeEventListener('open-escalation-upload', onOpenUpload);
+  }, []);
+
+  // Reset staged upload state when modal closes
+  useEffect(() => {
+    if (!isUploadOpen) {
+      setStagedFile(null);
+      setUploadError(null);
+      setIsDragging(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  }, [isUploadOpen]);
+
+  // Global Enter / Escape key support when upload modal is open
+  useEffect(() => {
+    if (!isUploadOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Enter' && stagedFile && !isProcessing) {
+        e.preventDefault();
+        handleFileUpload(stagedFile);
+      } else if (e.key === 'Escape' && !isProcessing) {
+        setIsUploadOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isUploadOpen, stagedFile, isProcessing]);
+
+  // Load from storage whenever activeDay changes or cloud sync updates storage
+  useEffect(() => {
+    const loadAndSync = () => {
+      const loaded = loadEscalationData(activeDay);
+      const synced = syncEscalationWithMainTickets(loaded.tickets, supportSourceTickets, ticketsDetailsAll);
+      setEscalationTickets(synced);
+      setFileMeta(loaded.meta);
+    };
+    loadAndSync();
+    window.addEventListener('escalation-data-updated', loadAndSync);
+    return () => window.removeEventListener('escalation-data-updated', loadAndSync);
+  }, [activeDay, supportSourceTickets, ticketsDetailsAll]);
+
+  // Handle single-workbook file upload (parses both Wednesday & Friday sheets)
+  const handleFileUpload = async (file: File) => {
+    setUploadError(null);
+    setIsProcessing(true);
+    try {
+      const result = await parseEscalationWorkbook(file, supportSourceTickets, activeDay, ticketsDetailsAll);
+      if (result.success) {
+        playSplash();
+        const loadedParts: string[] = [];
+        if (result.wednesday) {
+          saveEscalationData('wednesday', result.wednesday.tickets, result.wednesday.meta);
+          uploadPortalJson('portal/escalation-wednesday.json', result.wednesday);
+          loadedParts.push(`Wednesday (${result.wednesday.tickets.length})`);
+        }
+        if (result.friday) {
+          saveEscalationData('friday', result.friday.tickets, result.friday.meta);
+          uploadPortalJson('portal/escalation-friday.json', result.friday);
+          loadedParts.push(`Friday (${result.friday.tickets.length})`);
+        }
+
+        const activeResult = activeDay === 'friday' ? (result.friday || result.wednesday) : (result.wednesday || result.friday);
+        if (activeResult) {
+          setEscalationTickets(activeResult.tickets);
+          setFileMeta(activeResult.meta);
+        }
+        setToastMessage(`Loaded ${loadedParts.join(' & ')} escalations from ${file.name}`);
+        window.dispatchEvent(new CustomEvent('escalation-data-updated'));
+        setIsUploadOpen(false);
+      } else {
+        setUploadError(result.error || 'Failed to parse escalation file.');
+      }
+    } catch (err: any) {
+      setUploadError(err?.message || 'Error uploading file.');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  // Fast map of main tickets
+  const mainTicketMap = useMemo(() => {
+    const map = new Map<string, Ticket>();
+    mainTickets.forEach(mt => {
+      if (mt.ticketNo) map.set(mt.ticketNo.toLowerCase().trim(), mt);
+    });
+    return map;
+  }, [mainTickets]);
+
+  // Escalation tickets already filtered by Support Analysis status during parse/sync
+  const syncedTickets = useMemo(() => {
+    return escalationTickets;
+  }, [escalationTickets]);
+
+  // Convert synced escalation tickets to main tickets format for aging computation
+  const escalationMainTickets = useMemo(() => {
+    return syncedTickets
+      .map(st => {
+        const mt = mainTicketMap.get(st.ticketNo.toLowerCase().trim());
+        if (!mt) return null;
+        let raisedDate = mt.raisedDate;
+        if (!raisedDate && st.ticketRaisedDate && st.ticketRaisedDate !== '—') {
+          const parsed = new Date(st.ticketRaisedDate);
+          if (!isNaN(parsed.getTime())) raisedDate = parsed;
+        }
+        return {
+          ...mt,
+          department: st.currentDepartment || mt.department,
+          status: st.currentStatus || mt.status,
+          raisedDate,
+        };
+      })
+      .filter((mt): mt is Ticket => Boolean(mt));
+  }, [syncedTickets, mainTicketMap]);
+
+  // Compute aging buckets specifically for synced escalation tickets
+  // Ageing is measured ONLY from the "Escalated On" date (tickets without it are skipped)
+  const calendar = useOfficeCalendar();
+  const escalationAgingBuckets = useMemo(() => {
+    const escalatedOnMap = new Map<string, Date>();
+    syncedTickets.forEach(st => {
+      if (!st.escalatedOn || st.escalatedOn === '—') return;
+      const d = parseDateToMidnight(st.escalatedOn);
+      if (d) escalatedOnMap.set(st.ticketNo.toLowerCase().trim(), d);
+    });
+    const withEscalatedOn = escalationMainTickets.filter(t => escalatedOnMap.has(t.ticketNo.toLowerCase().trim()));
+    return computeAgingBuckets(withEscalatedOn, {
+      ageFrom: t => escalatedOnMap.get(t.ticketNo.toLowerCase().trim()) || null,
+    });
+  }, [escalationMainTickets, syncedTickets, calendar]);
+
+  const escalationAgingPendingCount = useMemo(() => {
+    return escalationAgingBuckets.reduce((acc, b) => acc + b.count, 0);
+  }, [escalationAgingBuckets]);
+
+  const openAging = (bucket: AgingBucket) =>
+    setSelectedAgingBucket({ ...bucket, scopeLabel: activeDay === 'friday' ? 'Friday Escalation' : 'Wednesday Escalation' });
+
+  // Fast map to check if a main ticket has target dates committed
+  // Check whether an escalation ticket has NO Publish Date set in Tickets Details
+  const isTicketMissingTargetDate = (t: EscalationTicket) => {
+    const td = t.targetDate ? String(t.targetDate).trim() : '';
+    if (td && td !== '—' && td !== '-' && td.toLowerCase() !== 'n/a' && td.toLowerCase() !== '#n/a' && td.toLowerCase() !== 'none') {
+      return false;
+    }
+    return true;
+  };
+
+  // Synced escalation tickets without committed target date
+  const withoutTargetDateTickets = useMemo(() => {
+    return syncedTickets.filter(isTicketMissingTargetDate);
+  }, [syncedTickets]);
+
+  // Map of Tickets Details Publish Date (Date objects) for accurate overdue calculation
+  const tdPublishDateMap = useMemo(() => {
+    const map = new Map<string, Date>();
+    ticketsDetailsAll.forEach(t => {
+      if (t.ticketNo && t.publishDate) {
+        map.set(t.ticketNo.toLowerCase().trim(), t.publishDate);
+      }
+    });
+    return map;
+  }, [ticketsDetailsAll]);
+
+  // Returns > 0 days if ticket HAS a target date that has crossed today, else 0
+  // Escalation ageing: office days since "Escalated On"
+  const getEscalationAgeDays = (t: EscalationTicket): number | null => {
+    if (!t.escalatedOn || t.escalatedOn === '—') return null;
+    const d = parseDateToMidnight(t.escalatedOn);
+    return d && officeDaysSince(d);
+  };
+
+  const ageTextClass = (days: number | null): string => {
+    if (days === null) return 'text-slate-400';
+    if (days > 30) return 'text-red-700';
+    if (days > 15) return 'text-orange-700';
+    if (days > 7) return 'text-amber-700';
+    return 'text-emerald-700';
+  };
+
+  const getTargetDateOverdueDays = (t: EscalationTicket): number => {
+    if (isTicketMissingTargetDate(t)) return 0;
+    const rawDate = tdPublishDateMap.get(t.ticketNo.toLowerCase().trim()) || parseDateToMidnight(t.targetDate);
+    if (!rawDate || isNaN(rawDate.getTime())) return 0;
+    const targetMid = new Date(rawDate);
+    targetMid.setHours(0, 0, 0, 0);
+    const todayMid = new Date();
+    todayMid.setHours(0, 0, 0, 0);
+    if (targetMid.getTime() >= todayMid.getTime()) return 0;
+    return Math.round((todayMid.getTime() - targetMid.getTime()) / 86400000);
+  };
+
+  // Synced escalation tickets that HAVE a target date and have crossed today
+  const withTargetDateOverdueTickets = useMemo(() => {
+    return syncedTickets
+      .filter(t => getTargetDateOverdueDays(t) > 0)
+      .sort((a, b) => getTargetDateOverdueDays(b) - getTargetDateOverdueDays(a));
+  }, [syncedTickets, tdPublishDateMap]);
+
+  const activeModalTickets = useMemo(() => {
+    if (targetModalMode === 'overdue') return withTargetDateOverdueTickets;
+    if (targetModalMode === 'missing') return withoutTargetDateTickets;
+    return [];
+  }, [targetModalMode, withTargetDateOverdueTickets, withoutTargetDateTickets]);
+
+  // Filtered tickets for the modal
+  const filteredModalTickets = useMemo(() => {
+    if (!modalSearchQuery.trim()) return activeModalTickets;
+    const q = modalSearchQuery.toLowerCase().trim();
+    return activeModalTickets.filter(t =>
+      t.ticketNo.toLowerCase().includes(q) ||
+      t.client.toLowerCase().includes(q) ||
+      t.module.toLowerCase().includes(q) ||
+      t.description.toLowerCase().includes(q) ||
+      t.currentDepartment.toLowerCase().includes(q) ||
+      t.currentStatus.toLowerCase().includes(q)
+    );
+  }, [activeModalTickets, modalSearchQuery]);
+
+  // Client-wise Metrics calculation (only from SYNCED tickets)
+  const clientMetrics = useMemo(() => {
+    const counts: Record<string, number> = {};
+    syncedTickets.forEach(t => {
+      const c = t.client?.trim() || 'Unknown Client';
+      if (c && c !== '—') {
+        counts[c] = (counts[c] || 0) + 1;
+      }
+    });
+
+    const total = syncedTickets.length;
+    return Object.entries(counts)
+      .map(([client, count]) => ({
+        client,
+        count,
+        percentage: total > 0 ? Number(((count / total) * 100).toFixed(1)) : 0,
+      }))
+      .sort((a, b) => b.count - a.count);
+  }, [syncedTickets]);
+
+  // Filter options (only from SYNCED tickets)
+  const filterOptions = useMemo(() => {
+    const regions = new Set<string>();
+    const priorities = new Set<string>();
+    const teams = new Set<string>();
+    const clients = new Set<string>();
+
+    syncedTickets.forEach(t => {
+      if (t.region && t.region !== '—') regions.add(t.region);
+      if (t.priority && t.priority !== '—') priorities.add(t.priority);
+      if (t.responsibleTeam && t.responsibleTeam !== '—') teams.add(t.responsibleTeam);
+      if (t.client && t.client !== '—') clients.add(t.client);
+    });
+
+    return {
+      regions: Array.from(regions).sort(),
+      priorities: Array.from(priorities).sort(),
+      teams: Array.from(teams).sort(),
+      clients: Array.from(clients).sort(),
+    };
+  }, [syncedTickets]);
+
+  // Filtered tickets (strictly SYNCED only) - before department chip filter
+  const baseFilteredTickets = useMemo(() => {
+    return syncedTickets.filter(t => {
+      if (filterOnlyNoTargetDate && !isTicketMissingTargetDate(t)) return false;
+      if (filterOnlyOverdueTargetDate && getTargetDateOverdueDays(t) <= 0) return false;
+      if (filterRegion !== 'ALL' && t.region !== filterRegion) return false;
+      if (filterPriority !== 'ALL' && t.priority !== filterPriority) return false;
+      if (filterTeam !== 'ALL' && t.responsibleTeam !== filterTeam) return false;
+      if (filterClient !== 'ALL' && t.client !== filterClient) return false;
+
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase().trim();
+        const match =
+          t.ticketNo.toLowerCase().includes(q) ||
+          t.client.toLowerCase().includes(q) ||
+          t.description.toLowerCase().includes(q) ||
+          t.module.toLowerCase().includes(q) ||
+          t.responsibleTeam.toLowerCase().includes(q);
+        if (!match) return false;
+      }
+      return true;
+    });
+  }, [syncedTickets, filterOnlyNoTargetDate, filterOnlyOverdueTargetDate, tdPublishDateMap, filterRegion, filterPriority, filterTeam, filterClient, searchQuery]);
+
+  // Department-wise counts for the register chips (respects all other filters)
+  const deptKey = (t: EscalationTicket) => (t.currentDepartment || '').trim() || 'Unassigned';
+  const registerDeptCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    baseFilteredTickets.forEach(t => map.set(deptKey(t), (map.get(deptKey(t)) || 0) + 1));
+    return Array.from(map.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  }, [baseFilteredTickets]);
+
+  const filteredTickets = useMemo(() => {
+    if (filterDept === 'ALL') return baseFilteredTickets;
+    return baseFilteredTickets.filter(t => deptKey(t) === filterDept);
+  }, [baseFilteredTickets, filterDept]);
+
+  // KPI calculations
+  const totalUploaded = escalationTickets.length;
+  const syncedCount = syncedTickets.length;
+  const totalSheetCount = fileMeta?.rawRecordCount ?? totalUploaded;
+
+  const table = columnFilter(filteredTickets, {
+    Client: t => t.client,
+    Priority: t => t.priority || 'Medium',
+    Module: t => t.module,
+    Action: t => actionOf(t.ticketNo),
+    'Target Date': t => t.targetDate,
+    Description: t => t.description,
+    Region: t => t.region,
+    'Current Dept (Live)': t => t.currentDepartment,
+    'Sheet Status': t => t.status,
+    'Escalation Ageing': t => { const age = getEscalationAgeDays(t); return age === null ? '' : `${age}d`; },
+    'Raised Date': t => t.ticketRaisedDate,
+    'Responsible Team': t => t.responsibleTeam,
+    'Current Status (Live)': t => t.currentStatus || 'Unknown',
+    'Costcenter Remarks': t => t.costcenterTeamRemarks,
+    'Operations Remarks': t => t.operationsTeamRemarks,
+    'New Target Date': t => t.newTargetDate,
+  });
+  const page = pageOf(table.rows, t => t.ticketNo);
+  const modalTable = modalColumnFilter(filteredModalTickets, {
+    Client: t => t.client,
+    Priority: t => t.priority || 'Medium',
+    Module: t => t.module,
+    Action: t => actionOf(t.ticketNo),
+    'Target Date': t => t.targetDate,
+    Description: t => t.description,
+    'Overdue By': t => `${getTargetDateOverdueDays(t)}d`,
+    'Escalated On': t => t.escalatedOn,
+    Department: t => t.currentDepartment,
+    'Current Status': t => t.currentStatus || 'Unknown',
+  });
+  const modalPage = pageOfModal(modalTable.rows, t => t.ticketNo);
+
+  return (
+    <div className="space-y-6">
+      {/* 1. File Status & KPI Banner */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Total Escalations (Clickable to scroll to Register) */}
+        <div
+          onClick={() => {
+            setFilterOnlyNoTargetDate(false);
+            setFilterOnlyOverdueTargetDate(false);
+            setTimeout(() => registerSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+          }}
+          className="bg-white hover:bg-[#E6F3F6]/40 rounded-xl border border-slate-200 hover:border-[#006B81] p-4 flex items-center gap-3.5 cursor-pointer transition-all group select-none"
+          title={`Click to scroll to ${activeDay === 'wednesday' ? 'Wednesday' : 'Friday'} Escalation Register`}
+        >
+          <div className="w-10 h-10 rounded-xl bg-[#E6F3F6] text-[#006B81] flex items-center justify-center shrink-0 border border-[#006B81]/20 group-hover:scale-105 transition-transform">
+            <TrendingUp className="w-5 h-5" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <span className="text-xs font-semibold text-slate-500 block">
+              Total Escalations
+            </span>
+            <span className="text-xl font-black text-slate-900">{totalSheetCount}</span>
+            <div className="flex items-center justify-between mt-0.5">
+              <span className="text-xs text-slate-500 block">
+                {totalSheetCount} in {activeDay === 'wednesday' ? 'Wednesday' : 'Friday'} Excel sheet
+              </span>
+              <span className="text-xs font-bold text-[#006B81] group-hover:underline">
+                Register ↓
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* With Target Date Overdue Card (Clickable to view details) */}
+        <div
+          onClick={() => {
+            // Filter the register (no popup), same as Total Escalations scroll behaviour
+            setFilterOnlyOverdueTargetDate(true);
+            setFilterOnlyNoTargetDate(false);
+            setTimeout(() => registerSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+          }}
+          className="bg-white hover:bg-[#E6F3F6]/40 rounded-xl border border-slate-200 hover:border-[#006B81] p-4 flex items-center gap-3.5 cursor-pointer transition-all group relative select-none"
+          title="Click to show target-date-overdue tickets in the register"
+        >
+          <div className="w-10 h-10 rounded-xl bg-[#006B81] text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+            <Clock className="w-5 h-5" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-xs font-semibold text-slate-700 block truncate">
+                With Target Date Overdue
+              </span>
+              <span className="text-xs font-bold text-white bg-slate-900 px-2 py-0.5 rounded-full shrink-0">
+                Overdue
+              </span>
+            </div>
+            <div className="flex items-baseline gap-1.5 mt-0.5">
+              <span className="text-xl font-black text-slate-900">
+                {withTargetDateOverdueTickets.length}
+              </span>
+              <span className="text-xs text-slate-400">/ {syncedCount} tickets</span>
+            </div>
+            <div className="flex items-center justify-between mt-0.5">
+              <span className="text-xs text-slate-500 font-medium block">
+                Target date crossed
+              </span>
+              <span className="text-xs font-bold text-[#006B81] group-hover:underline flex items-center gap-0.5">
+                View Details →
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Without Target Date Card (Clickable to view details) */}
+        <div
+          onClick={() => {
+            setFilterOnlyNoTargetDate(true);
+            setFilterOnlyOverdueTargetDate(false);
+            setTimeout(() => registerSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+          }}
+          className="bg-white hover:bg-[#E6F3F6]/40 rounded-xl border border-slate-200 hover:border-[#006B81] p-4 flex items-center gap-3.5 cursor-pointer transition-all group relative select-none"
+          title="Click to show tickets without target date in the register"
+        >
+          <div className="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+            <CalendarOff className="w-5 h-5" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-xs font-semibold text-slate-700 block truncate">
+                Without Target Date
+              </span>
+              <span className="text-xs font-bold text-[#006B81] bg-[#E6F3F6] px-2 py-0.5 rounded-full border border-[#006B81]/30 shrink-0">
+                Action Needed
+              </span>
+            </div>
+            <div className="flex items-baseline gap-1.5 mt-0.5">
+              <span className="text-xl font-black text-slate-900">
+                {withoutTargetDateTickets.length}
+              </span>
+              <span className="text-xs text-slate-400">/ {syncedCount} tickets</span>
+            </div>
+            <div className="flex items-center justify-between mt-0.5">
+              <span className="text-xs text-slate-500 font-medium block">
+                Target date not committed
+              </span>
+              <span className="text-xs font-bold text-[#006B81] group-hover:underline flex items-center gap-0.5">
+                View Details →
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Current Active Sheet File */}
+        <div className="bg-white rounded-xl border border-slate-200 p-4 flex items-center gap-3.5">
+          <div className="w-10 h-10 rounded-xl bg-[#E6F3F6] text-[#006B81] flex items-center justify-center shrink-0 border border-[#006B81]/20">
+            <FileSpreadsheet className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <span className="text-xs font-semibold text-slate-400 block">
+              Active Sheet
+            </span>
+            <span className="text-xs font-bold text-slate-900 truncate block">
+              {fileMeta?.fileName || 'No file uploaded'}
+            </span>
+            {!fileMeta && <span className="text-xs text-slate-500 block">Upload Escalation Sheet to start</span>}
+          </div>
+        </div>
+      </div>
+
+      {/* 2. Support Action Pending – Aging Details (Live Escalations) */}
+      <div className="bg-white rounded-xl border border-slate-200 p-6 flex flex-col justify-between">
+        <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-base font-bold text-slate-900 tracking-tight">
+                Escalation Pending - Aging Details
+              </h2>
+              <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-900 text-white">
+                Aging Risk
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Office days since Escalated On date, leave not counted (excludes resolved & closed)
+            </p>
+          </div>
+          <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-[#E6F3F6] text-[#006B81] border border-[#006B81]/30">
+            {escalationAgingPendingCount} Pending
+          </span>
+        </div>
+        <SupportAgingBarChart
+          buckets={escalationAgingBuckets}
+          onBucketClick={openAging}
+          onCenterClick={() => escalationAgingPendingCount > 0 && openAging(allAgesBucket(escalationAgingBuckets))}
+        />
+      </div>
+
+      {/* 4. Escalation Table */}
+      {syncedCount === 0 ? (
+        <div className="bg-white rounded-xl border border-slate-200 p-12 text-center">
+          <div className="w-16 h-16 rounded-2xl bg-[#E6F3F6] text-[#006B81] flex items-center justify-center mx-auto mb-4 border border-[#006B81]/20">
+            <Upload className="w-8 h-8" />
+          </div>
+          <h3 className="text-base font-bold text-slate-900">
+            {totalUploaded > 0
+              ? `No Matched Tickets Found (${totalUploaded} uploaded, 0 synced)`
+              : `No ${activeDay === 'wednesday' ? 'Wednesday' : 'Friday'} Escalation Sheet Uploaded`}
+          </h3>
+          <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 mb-5">
+            {totalUploaded > 0
+              ? 'Only tickets that match Ticket No with the Main Dashboard are displayed here. None of the tickets in the uploaded sheet matched any active ticket in the main dashboard.'
+              : `Upload the Escalation Sheet (${activeDay === 'wednesday' ? 'Wednesday' : 'Friday'}). Tickets matching the Main Dashboard will automatically have their Status, Action, and Department updated live!`}
+          </p>
+          <div className="flex items-center justify-center gap-3">
+            <button
+              onClick={() => downloadSampleEscalationTemplate(activeDay)}
+              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 cursor-pointer"
+            >
+              Download Template
+            </button>
+            <button
+              onClick={() => setIsUploadOpen(true)}
+              className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-[#006B81] hover:bg-[#005567] cursor-pointer"
+            >
+              Upload Escalation Sheet
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col lg:flex-row gap-4 items-start">
+          {/* Left Client List Sidebar */}
+          {clientMetrics.length > 0 && (
+            <aside className="w-full lg:w-72 shrink-0 bg-white rounded-xl border border-slate-200 overflow-hidden lg:sticky lg:top-[72px]">
+              <div className="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2 bg-slate-50/70">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Users className="w-4 h-4 text-[#006B81] shrink-0" />
+                  <span className="text-xs font-bold text-slate-900 uppercase tracking-wide truncate">
+                    Clients ({clientMetrics.length})
+                  </span>
+                </div>
+                {filterClient !== 'ALL' && (
+                  <button
+                    type="button"
+                    onClick={() => setFilterClient('ALL')}
+                    className="text-xs font-semibold text-[#006B81] hover:underline flex items-center gap-0.5 cursor-pointer shrink-0"
+                  >
+                    <span>Clear</span>
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+
+              {clientMetrics.length > 5 && (
+                <div className="p-2.5 border-b border-slate-100">
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      placeholder="Search client..."
+                      value={clientQuickSearch}
+                      onChange={e => setClientQuickSearch(e.target.value)}
+                      className="w-full h-8 pl-8 pr-3 text-xs bg-slate-50 border border-slate-200 rounded-lg outline-none focus:border-[#006B81]"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div className="p-2 space-y-1 max-h-[65vh] overflow-y-auto">
+                <button
+                  type="button"
+                  onClick={() => setFilterClient('ALL')}
+                  className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs transition-colors cursor-pointer ${
+                    filterClient === 'ALL'
+                      ? 'bg-[#006B81] text-white font-semibold'
+                      : 'text-slate-700 hover:bg-slate-100 font-medium'
+                  }`}
+                >
+                  <span>All Clients</span>
+                  <span
+                    className={`px-2 py-0.5 rounded-md text-xs font-bold tabular-nums ${
+                      filterClient === 'ALL' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    {syncedCount}
+                  </span>
+                </button>
+
+                {clientMetrics
+                  .filter(cm =>
+                    !clientQuickSearch.trim() ||
+                    cm.client.toLowerCase().includes(clientQuickSearch.toLowerCase().trim())
+                  )
+                  .map(cm => {
+                    const isSelected = filterClient === cm.client;
+                    return (
+                      <button
+                        type="button"
+                        key={cm.client}
+                        onClick={() => setFilterClient(cm.client)}
+                        title={`${cm.client} (${cm.count} tickets • ${cm.percentage}%)`}
+                        className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs text-left transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-[#006B81] text-white font-semibold'
+                            : 'text-slate-700 hover:bg-[#E6F3F6]/60 font-medium'
+                        }`}
+                      >
+                        <span className="truncate flex-1">{cm.client}</span>
+                        <span
+                          className={`px-2 py-0.5 rounded-md text-xs font-bold tabular-nums shrink-0 ${
+                            isSelected ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-800'
+                          }`}
+                        >
+                          {cm.count}
+                        </span>
+                      </button>
+                    );
+                  })}
+              </div>
+            </aside>
+          )}
+
+          <div ref={registerSectionRef} className="flex-1 min-w-0 w-full bg-white rounded-xl border border-slate-200 overflow-hidden flex flex-col justify-between scroll-mt-4">
+          {/* Table Top Navigation & Easy Scroll Toolbar */}
+          <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap">
+              <TableSearch value={searchQuery} onChange={setSearchQuery} />
+              <span className="text-xs font-bold text-slate-800">
+                {activeDay === 'wednesday' ? 'Wednesday' : 'Friday'} Escalation Register
+              </span>
+              <span className="text-xs text-slate-500 font-medium">
+                ({table.rows.length} of {syncedCount} records)
+              </span>
+              {filterOnlyOverdueTargetDate && (
+                <button
+                  type="button"
+                  onClick={() => setFilterOnlyOverdueTargetDate(false)}
+                  title="Clear filter"
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#006B81] text-white text-xs font-bold cursor-pointer hover:opacity-90"
+                >
+                  <Clock className="w-3 h-3" />
+                  Showing Only Tickets With Target Date Overdue
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+              {filterOnlyNoTargetDate && (
+                <button
+                  type="button"
+                  onClick={() => setFilterOnlyNoTargetDate(false)}
+                  title="Clear filter"
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-900 text-white text-xs font-bold cursor-pointer hover:opacity-90"
+                >
+                  <CalendarOff className="w-3 h-3 text-[#38BDF8]" />
+                  Showing Only Tickets Without Target Date
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+            <TableClearButton
+              onClick={() => {
+                table.clear();
+                setSearchQuery('');
+                setFilterRegion('ALL');
+                setFilterPriority('ALL');
+                setFilterTeam('ALL');
+                setFilterClient('ALL');
+                setFilterDept('ALL');
+                setFilterOnlyNoTargetDate(false);
+                setFilterOnlyOverdueTargetDate(false);
+              }}
+            />
+
+          </div>
+
+          {/* Department-wise ticket count chips (click to filter) */}
+          {registerDeptCounts.length > 0 && (
+            <div className="px-4 py-2.5 bg-white border-b border-slate-200 flex items-center gap-2 flex-wrap">
+              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider mr-1">Department:</span>
+              <button
+                type="button"
+                onClick={() => setFilterDept('ALL')}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                  filterDept === 'ALL'
+                    ? 'bg-[#006B81] text-white border-[#006B81]'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                All
+                <span className={`px-1.5 rounded-full text-xs font-bold tabular-nums ${filterDept === 'ALL' ? 'bg-white/20' : 'bg-slate-100 text-slate-900'}`}>
+                  {baseFilteredTickets.length}
+                </span>
+              </button>
+              {registerDeptCounts.map(([dept, count]) => {
+                const active = filterDept === dept;
+                return (
+                  <button
+                    key={dept}
+                    type="button"
+                    onClick={() => setFilterDept(dept)}
+                    title={active ? 'Click to clear department filter' : `Show only ${dept} tickets`}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#006B81] text-white border-[#006B81]'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-[#E6F3F6] hover:border-[#006B81]/40'
+                    }`}
+                  >
+                    {dept}
+                    <span className={`px-1.5 rounded-full text-xs font-bold tabular-nums ${active ? 'bg-white/20' : 'bg-slate-900 text-white'}`}>
+                      {count}
+                    </span>
+                    {active && <X className="w-3 h-3" />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          <TicketStatusCounts statuses={table.rows.map(t => findTicket(t.ticketNo)?.ticketStatus)} />
+          <div
+            ref={tableContainerRef}
+            className="overflow-x-auto overflow-y-auto max-h-[70vh] scroll-smooth"
+          >
+            <table className="w-full text-left text-xs border-collapse [&_tbody_td]:h-9">
+              <thead className="bg-slate-900 text-white font-semibold text-xs sticky top-0 z-20">
+                <tr>
+                  <th className="py-1.5 px-3 border-r border-slate-800 whitespace-nowrap sticky left-0 z-30 bg-slate-900 min-w-[50px]">
+                    Sl No
+                  </th>
+                  <th className="py-1.5 px-3 border-r border-slate-800 whitespace-nowrap sticky left-[50px] z-30 bg-slate-900 shadow-[2px_0_4px_-1px_rgba(0,0,0,0.3)] min-w-[150px]">Ticket No</th>
+                  <th className="py-1.5 px-3 border-r border-slate-800 whitespace-nowrap">{table.head('Region')}</th>
+                  <th className="py-1.5 px-3 border-r border-slate-800 whitespace-nowrap">{table.head('Client')}</th>
+                  <th className="py-1.5 px-3 border-r border-slate-800 whitespace-nowrap">{table.head('Priority')}</th>
+                  <th className="py-1.5 px-3 border-r border-slate-800 whitespace-nowrap">{table.head('Current Dept (Live)')}</th>
+                  <th className="py-1.5 px-3 border-r border-slate-800 whitespace-nowrap">{table.head('Sheet Status')}</th>
+                  <th className="py-1.5 px-3 border-r border-slate-800 whitespace-nowrap">{table.head('Escalation Ageing')}</th>
+                  <th className="py-1.5 px-3 border-r border-slate-800 whitespace-nowrap">{table.head('Raised Date')}</th>
+                  <th className="py-1.5 px-3 border-r border-slate-800 min-w-[200px]">{table.head('Description')}</th>
+                  <th className="py-1.5 px-3 border-r border-slate-800 whitespace-nowrap">{table.head('Responsible Team')}</th>
+                  <th className="py-1.5 px-3 border-r border-slate-800 whitespace-nowrap">{table.head('Current Status (Live)')}</th>
+                  <th className="py-1.5 px-3 border-r border-slate-800 whitespace-nowrap">{table.head('Action')}</th>
+                  <th className="py-1.5 px-3 border-r border-slate-800 whitespace-nowrap">{table.head('Module')}</th>
+                  <th className="py-1.5 px-3 border-r border-slate-800 whitespace-nowrap">{table.head('Target Date')}</th>
+                  <th className="py-1.5 px-3 border-r border-slate-800 min-w-[180px]">{table.head('Costcenter Remarks')}</th>
+                  <th className="py-1.5 px-3 border-r border-slate-800 min-w-[180px]">{table.head('Operations Remarks')}</th>
+                  <th className="py-1.5 px-3 whitespace-nowrap">{table.head('New Target Date')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {table.rows.length === 0 && (
+                  <tr>
+                    <td colSpan={18} className="py-10 text-center text-slate-400">No tickets match the current filter.</td>
+                  </tr>
+                )}
+                {page.rows.map((t, idx) => (
+                  <tr
+                    key={`${t.ticketNo}-${idx}`}
+                    className="hover:bg-[#E6F3F6]/40 transition-colors group"
+                  >
+                    <td className="py-1 px-3 text-slate-500 font-medium border-r border-slate-200 sticky left-0 z-10 bg-white group-hover:bg-slate-50 tabular-nums">
+                      {page.start + idx + 1}
+                    </td>
+                    <td className="py-1 px-3 font-bold border-r border-slate-200 whitespace-nowrap sticky left-[50px] z-10 bg-white group-hover:bg-slate-50 shadow-[2px_0_4px_-1px_rgba(0,0,0,0.06)]">
+                      <TicketNoCell ticketNo={t.ticketNo} ticket={findTicket(t.ticketNo)} />
+                    </td>
+                    <td className="py-1 px-3 border-r border-slate-200 whitespace-nowrap text-slate-700 font-medium">
+                      {t.region}
+                    </td>
+                    <td className="py-1 px-3 border-r border-slate-200 whitespace-nowrap text-slate-700 font-medium">
+                      {t.client}
+                    </td>
+                    <td className="py-1 px-3 border-r border-slate-200 whitespace-nowrap text-slate-700 font-medium">
+                      <PriorityBadge priority={t.priority} />
+                    </td>
+                    {/* Current Department (Live) */}
+                    <td className="py-1 px-3 border-r border-slate-200 whitespace-nowrap text-slate-700 font-medium">
+                      {t.currentDepartment}
+                    </td>
+                    {/* Sheet Status */}
+                    <td className="py-1 px-3 border-r border-slate-200 whitespace-nowrap text-slate-700 font-medium">
+                      {t.status}
+                    </td>
+                    <td className="py-1 px-3 border-r border-slate-200 whitespace-nowrap text-slate-700 font-medium" title={`Escalated On: ${t.escalatedOn}`}>
+                      {(() => {
+                        const age = getEscalationAgeDays(t);
+                        return (
+                          <span className={`text-xs font-semibold tabular-nums ${ageTextClass(age)}`}>
+                            {age === null ? '—' : `${age}d`}
+                          </span>
+                        );
+                      })()}
+                    </td>
+                    <td className="py-1 px-3 border-r border-slate-200 whitespace-nowrap text-slate-700 font-medium">
+                      {t.ticketRaisedDate}
+                    </td>
+                    <td className="py-1 px-3 border-r border-slate-200 max-w-xs truncate text-slate-700 font-medium" title={t.description}>
+                      {t.description}
+                    </td>
+                    <td className="py-1 px-3 border-r border-slate-200 whitespace-nowrap text-slate-700 font-medium">
+                      {t.responsibleTeam}
+                    </td>
+                    {/* Current Status (Live) */}
+                    <td className="py-1 px-3 border-r border-slate-200 whitespace-nowrap text-slate-700 font-medium">
+                      <StatusBadge status={t.currentStatus} />
+                    </td>
+                    <td className="py-1 px-3 border-r border-slate-200 whitespace-nowrap text-slate-700 font-medium"><ActionText ticketNo={t.ticketNo} /></td>
+                    <td className="py-1 px-3 border-r border-slate-200 whitespace-nowrap text-slate-700 font-medium">
+                      {t.module}
+                    </td>
+                    <td className="py-1 px-3 border-r border-slate-200 whitespace-nowrap text-slate-700 font-medium">
+                      {t.targetDate}
+                    </td>
+                    <td className="py-1 px-3 border-r border-slate-200 max-w-xs truncate text-slate-700 font-medium" title={t.costcenterTeamRemarks}>
+                      {t.costcenterTeamRemarks}
+                    </td>
+                    <td className="py-1 px-3 border-r border-slate-200 max-w-xs truncate text-slate-700 font-medium" title={t.operationsTeamRemarks}>
+                      {t.operationsTeamRemarks}
+                    </td>
+                    <td className="py-1 px-3 whitespace-nowrap text-slate-700 font-medium">
+                      {t.newTargetDate}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <TablePager paged={page} />
+          </div>
+        </div>
+      )}
+
+      {/* 5. Upload Modal */}
+      {isUploadOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl border border-slate-200 max-w-lg w-full overflow-hidden">
+            {/* Header */}
+            <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">Upload / Replace Escalation Sheet</h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Imports Wednesday &amp; Friday sheets and updates escalation registers
+                </p>
+              </div>
+              <button
+                onClick={() => setIsUploadOpen(false)}
+                disabled={isProcessing}
+                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Content */}
+            <div className="p-6 space-y-4">
+              {uploadError && (
+                <div className="p-3.5 rounded-xl bg-slate-900 border border-slate-900 text-white text-xs flex items-start gap-2.5">
+                  <AlertTriangle className="w-4 h-4 shrink-0 text-[#38BDF8] mt-0.5" />
+                  <div className="leading-relaxed">{uploadError}</div>
+                </div>
+              )}
+
+              {/* Dropzone */}
+              <div
+                onClick={() => fileInputRef.current?.click()}
+                onDragOver={e => {
+                  e.preventDefault();
+                  setIsDragging(true);
+                }}
+                onDragLeave={e => {
+                  e.preventDefault();
+                  setIsDragging(false);
+                }}
+                onDrop={e => {
+                  e.preventDefault();
+                  setIsDragging(false);
+                  if (e.dataTransfer.files?.[0]) {
+                    setStagedFile(e.dataTransfer.files[0]);
+                    setUploadError(null);
+                  }
+                }}
+                className={`border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-all ${
+                  isDragging
+                    ? 'border-[#006B81] bg-[#E6F3F6]/60'
+                    : 'border-slate-200 hover:border-[#006B81]/60 hover:bg-slate-50'
+                }`}
+              >
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".xlsx,.xls"
+                  className="hidden"
+                  onChange={e => {
+                    if (e.target.files?.[0]) {
+                      setStagedFile(e.target.files[0]);
+                      setUploadError(null);
+                    }
+                  }}
+                />
+                <div className="w-14 h-14 rounded-full bg-[#E6F3F6] text-[#006B81] mx-auto flex items-center justify-center mb-3">
+                  <UploadCloud className="w-7 h-7" />
+                </div>
+                <h3 className="text-base font-semibold text-slate-900">
+                  Drag &amp; Drop the Escalation Sheet here
+                </h3>
+                <p className="text-xs text-slate-400 mt-1">or click to browse (.xlsx, .xls)</p>
+              </div>
+
+              {/* Staged File Info */}
+              {stagedFile && (
+                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+                  <div className="flex items-center gap-3 overflow-hidden">
+                    <div className="w-10 h-10 rounded-lg bg-[#E6F3F6] text-[#006B81] flex items-center justify-center shrink-0">
+                      <FileSpreadsheet className="w-5 h-5" />
+                    </div>
+                    <div className="truncate">
+                      <div className="text-xs font-semibold text-slate-900 truncate">
+                        {stagedFile.name}
+                      </div>
+                      <div className="text-xs text-slate-500">
+                        {(stagedFile.size / 1024).toFixed(1)} KB
+                      </div>
+                    </div>
+                  </div>
+                  <span className="text-xs font-semibold text-[#006B81] flex items-center gap-1 shrink-0">
+                    <CheckCircle2 className="w-4 h-4" /> Ready
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-3">
+              <button
+                onClick={() => setIsUploadOpen(false)}
+                disabled={isProcessing}
+                className="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => stagedFile && handleFileUpload(stagedFile)}
+                disabled={!stagedFile || isProcessing}
+                className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white transition-all ${
+                  !stagedFile || isProcessing
+                    ? 'bg-slate-300 cursor-not-allowed'
+                    : 'bg-[#006B81] hover:bg-[#005567] cursor-pointer'
+                }`}
+              >
+                {isProcessing ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Processing...</span>
+                  </>
+                ) : (
+                  <span>Analyze &amp; Generate Report (Press Enter)</span>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 6. Tickets Without Target Date / With Target Date Overdue Modal */}
+      {targetModalMode !== 'none' && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-in fade-in">
+          <div className="bg-white rounded-3xl max-w-5xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+            {/* Modal Header */}
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+              <div className="flex items-center gap-3">
+                <div className={`w-10 h-10 rounded-xl text-white flex items-center justify-center shrink-0 ${targetModalMode === 'overdue' ? 'bg-[#006B81]' : 'bg-slate-900'}`}>
+                  {targetModalMode === 'overdue' ? <Clock className="w-5 h-5" /> : <CalendarOff className="w-5 h-5" />}
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base font-bold text-slate-900">
+                      {targetModalMode === 'overdue' ? 'Tickets With Target Date Overdue' : 'Tickets Without Target Date'}
+                    </h3>
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-[#E6F3F6] text-[#006B81] border border-[#006B81]/30">
+                      {activeModalTickets.length} Tickets
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {targetModalMode === 'overdue'
+                      ? `${activeDay === 'wednesday' ? 'Wednesday' : 'Friday'} escalation tickets whose Target Date (Publish Date) has crossed today`
+                      : `${activeDay === 'wednesday' ? 'Wednesday' : 'Friday'} escalation tickets that currently have no target date set`}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => {
+                    if (targetModalMode === 'overdue') {
+                      setFilterOnlyOverdueTargetDate(true);
+                      setFilterOnlyNoTargetDate(false);
+                    } else {
+                      setFilterOnlyNoTargetDate(true);
+                      setFilterOnlyOverdueTargetDate(false);
+                    }
+                    setTargetModalMode('none');
+                    registerSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                  className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-[#006B81] hover:bg-[#005567] transition-all cursor-pointer"
+                >
+                  <span>Filter in Main Table</span>
+                </button>
+                <button
+                  onClick={() => setTargetModalMode('none')}
+                  className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Modal Search Toolbar */}
+            <div className="px-6 py-3 border-b border-slate-100 bg-white flex items-center justify-between gap-3 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap text-xs text-slate-500 font-medium">
+                <TableSearch value={modalSearchQuery} onChange={setModalSearchQuery} />
+                <span>
+                  Showing <strong className="text-slate-800">{modalTable.rows.length}</strong> of{' '}
+                  <strong className="text-slate-800">{activeModalTickets.length}</strong> tickets
+                </span>
+              </div>
+              <TableClearButton onClick={() => { modalTable.clear(); setModalSearchQuery(''); }} title="Clear search" />
+            </div>
+
+            {/* Modal Table Content */}
+            <div className="flex-1 overflow-y-auto p-6">
+              {filteredModalTickets.length === 0 ? (
+                <div className="text-center py-12">
+                  {targetModalMode === 'overdue' ? (
+                    <Clock className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+                  ) : (
+                    <CalendarOff className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+                  )}
+                  <p className="text-sm font-semibold text-slate-700">
+                    {activeModalTickets.length === 0
+                      ? targetModalMode === 'overdue'
+                        ? 'No escalation tickets have crossed their target date!'
+                        : 'All tickets have committed target dates!'
+                      : 'No tickets match your search query.'}
+                  </p>
+                </div>
+              ) : (
+                <div className="border border-slate-200 rounded-2xl overflow-hidden shadow-2xs">
+                  <TicketStatusCounts statuses={modalTable.rows.map(t => findTicket(t.ticketNo)?.ticketStatus)} />
+                  <div className="overflow-x-auto overflow-y-auto max-h-[55vh] scroll-smooth">
+                    <table className="w-full text-left text-xs border-collapse [&_tbody_td]:h-9">
+                      <thead className="bg-slate-900 text-white font-semibold text-xs sticky top-0 z-20">
+                        <tr>
+                          <th className="py-1.5 px-3 border-r border-slate-800 whitespace-nowrap sticky left-0 z-30 bg-slate-900 min-w-[50px]">Sl No</th>
+                          <th className="py-1.5 px-3 border-r border-slate-800 whitespace-nowrap sticky left-[50px] z-30 bg-slate-900 shadow-[2px_0_4px_-1px_rgba(0,0,0,0.3)] min-w-[150px]">Ticket No</th>
+                          <th className="py-1.5 px-3 border-r border-slate-800">{modalTable.head('Client')}</th>
+                          <th className="py-1.5 px-3 border-r border-slate-800">{modalTable.head('Priority')}</th>
+                          {targetModalMode === 'overdue' && (
+                            <>
+                              <th className="py-1.5 px-3 border-r border-slate-800">{modalTable.head('Target Date')}</th>
+                              <th className="py-1.5 px-3 border-r border-slate-800">{modalTable.head('Overdue By')}</th>
+                            </>
+                          )}
+                          <th className="py-1.5 px-3 border-r border-slate-800">{modalTable.head('Escalated On')}</th>
+                          <th className="py-1.5 px-3 border-r border-slate-800">{modalTable.head('Department')}</th>
+                          <th className="py-1.5 px-3 border-r border-slate-800">{modalTable.head('Current Status')}</th>
+                          <th className="py-1.5 px-3 border-r border-slate-800">{modalTable.head('Action')}</th>
+                          <th className="py-1.5 px-3 border-r border-slate-800">{modalTable.head('Module')}</th>
+                          <th className="py-1.5 px-3 min-w-[200px]">{modalTable.head('Description')}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200">
+                        {modalTable.rows.length === 0 && (
+                          <tr>
+                            <td colSpan={12} className="py-10 text-center text-slate-400">No tickets match the current filter.</td>
+                          </tr>
+                        )}
+                        {modalPage.rows.map((t, idx) => (
+                          <tr key={`${t.ticketNo}-${idx}`} className="hover:bg-[#E6F3F6]/40 transition-colors group">
+                            <td className="py-1 px-3 text-slate-500 font-medium border-r border-slate-200 sticky left-0 z-10 bg-white group-hover:bg-slate-50 tabular-nums">
+                              {modalPage.start + idx + 1}
+                            </td>
+                            <td className="py-1 px-3 font-bold border-r border-slate-200 whitespace-nowrap sticky left-[50px] z-10 bg-white group-hover:bg-slate-50 shadow-[2px_0_4px_-1px_rgba(0,0,0,0.06)]">
+                              <TicketNoCell ticketNo={t.ticketNo} ticket={findTicket(t.ticketNo)} />
+                            </td>
+                            <td className="py-1 px-3 border-r border-slate-200 whitespace-nowrap text-slate-700 font-medium">
+                              {t.client}
+                            </td>
+                            <td className="py-1 px-3 border-r border-slate-200 whitespace-nowrap text-slate-700 font-medium">
+                              <PriorityBadge priority={t.priority} />
+                            </td>
+                            {targetModalMode === 'overdue' && (
+                              <>
+                                <td className="py-1 px-3 border-r border-slate-200 whitespace-nowrap text-slate-700 font-medium">
+                                  {t.targetDate}
+                                </td>
+                                <td className="py-1 px-3 border-r border-slate-200 whitespace-nowrap text-slate-700 font-medium">
+                                  <span className="text-xs font-medium text-slate-700 tabular-nums">
+                                    {getTargetDateOverdueDays(t)}d
+                                  </span>
+                                </td>
+                              </>
+                            )}
+                            <td className="py-1 px-3 border-r border-slate-200 whitespace-nowrap text-slate-700 font-medium">
+                              {t.escalatedOn}
+                            </td>
+                            <td className="py-1 px-3 border-r border-slate-200 whitespace-nowrap text-slate-700 font-medium">
+                              {t.currentDepartment}
+                            </td>
+                            <td className="py-1 px-3 border-r border-slate-200 whitespace-nowrap text-slate-700 font-medium">
+                              <StatusBadge status={t.currentStatus} />
+                            </td>
+                            <td className="py-1 px-3 border-r border-slate-200 whitespace-nowrap text-slate-700 font-medium"><ActionText ticketNo={t.ticketNo} /></td>
+                            <td className="py-1 px-3 border-r border-slate-200 whitespace-nowrap text-slate-700 font-medium">
+                              {t.module}
+                            </td>
+                            <td className="py-1 px-3 max-w-sm truncate text-slate-700 font-medium" title={t.description}>
+                              {t.description}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <TablePager paged={modalPage} />
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="px-6 py-3 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between flex-wrap gap-2">
+              <span className="text-xs text-slate-500">
+                {targetModalMode === 'overdue'
+                  ? 'Tickets with Publish Date earlier than today.'
+                  : 'You can commit target dates for these tickets in the Target Date page.'}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => {
+                    if (targetModalMode === 'overdue') {
+                      setFilterOnlyOverdueTargetDate(true);
+                      setFilterOnlyNoTargetDate(false);
+                    } else {
+                      setFilterOnlyNoTargetDate(true);
+                      setFilterOnlyOverdueTargetDate(false);
+                    }
+                    setTargetModalMode('none');
+                    registerSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#006B81] hover:bg-[#005567] transition-all cursor-pointer"
+                >
+                  Filter in Main Table
+                </button>
+                <button
+                  onClick={() => setTargetModalMode('none')}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

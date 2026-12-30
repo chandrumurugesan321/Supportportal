@@ -1,0 +1,239 @@
+import React, { useMemo, useState } from 'react';
+import { Bug, TrendingDown, TrendingUp, Filter } from 'lucide-react';
+import { useDashboard } from '../context/DashboardContext';
+import {
+  PAGE3_MODULES,
+  getAvailableYears,
+  filterRecords,
+  aggregatePage3FromRecords,
+} from '../utils/filterAggregator';
+import KpiCard from '../components/KpiCard';
+import NoDataBanner from '../components/NoDataBanner';
+import FilterBar from '../components/FilterBar';
+
+export default function Page3DefectSummary() {
+  const { data, filters, updateTabFilter, resetTabFilter } = useDashboard();
+  const records = data?.records || [];
+  const availableYears = useMemo(() => getAvailableYears(records), [records]);
+
+  const { years, months, fromDate, toDate } = filters.defectSummary;
+
+  const hasFilter = Boolean(years.length > 0 || months.length > 0 || fromDate || toDate);
+
+  const filteredRecords = useMemo(() => {
+    if (!hasFilter) return [];
+    return filterRecords(records, {
+      years,
+      months,
+      fromDate,
+      toDate,
+    });
+  }, [records, hasFilter, years, months, fromDate, toDate]);
+
+  const dynamicData = useMemo(() => {
+    if (!hasFilter || records.length === 0) return null;
+    return aggregatePage3FromRecords(filteredRecords);
+  }, [hasFilter, records.length, filteredRecords]);
+
+  const summary = dynamicData?.summary;
+  const activeMonths = summary?.monthRows || [];
+  const firstMonth = activeMonths[0] || null;
+  const lastMonth = activeMonths[activeMonths.length - 1] || null;
+
+  const compareDiff =
+    firstMonth && lastMonth && activeMonths.length >= 2
+      ? lastMonth.total - firstMonth.total
+      : 0;
+  const comparePct =
+    firstMonth && firstMonth.total > 0 && activeMonths.length >= 2
+      ? (compareDiff / firstMonth.total) * 100
+      : null;
+
+  const changeRow = useMemo(() => {
+    if (!firstMonth || !lastMonth || activeMonths.length < 2) return null;
+    const diffs = {};
+    PAGE3_MODULES.forEach((mod) => {
+      diffs[mod] = (lastMonth.counts[mod] ?? 0) - (firstMonth.counts[mod] ?? 0);
+    });
+    return {
+      label: `${lastMonth.monthName.slice(0, 3)} vs ${firstMonth.monthName.slice(0, 3)} Change`,
+      diffs,
+      totalDiff: lastMonth.total - firstMonth.total,
+    };
+  }, [firstMonth, lastMonth, activeMonths.length]);
+
+  const handleReset = () => {
+    resetTabFilter('defectSummary');
+  };
+
+  if (!data) {
+    return <NoDataBanner />;
+  }
+
+  const pctText =
+    comparePct !== null
+      ? `${comparePct > 0 ? '+' : ''}${comparePct.toFixed(1)}% vs ${firstMonth?.monthName.slice(0, 3)}`
+      : 'Select 2+ months';
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold text-slate-900">Month-wise Defect Summary</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Select Year, Month(s), or Date Range below to view month-wise defect counts across all modules.
+          </p>
+        </div>
+      </div>
+
+      {records.length > 0 && (
+        <FilterBar
+          availableYears={availableYears}
+          years={years}
+          months={months}
+          fromDate={fromDate}
+          toDate={toDate}
+          onApply={(next) => updateTabFilter('defectSummary', next)}
+          onReset={handleReset}
+          recordCount={filteredRecords.length}
+        />
+      )}
+
+      {!hasFilter ? (
+        <div className="bg-white rounded-xl border border-dashed border-slate-300 p-10 text-center">
+          <div className="w-12 h-12 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-3">
+            <Filter className="w-5 h-5" />
+          </div>
+          <h3 className="text-base font-semibold text-slate-900">Select a Filter to View Data</h3>
+          <p className="mt-1 text-sm text-slate-500 max-w-md mx-auto">
+            Choose a Year, Month(s), or Date Range above to display the Defect Summary KPIs and module table.
+          </p>
+        </div>
+      ) : (
+        <>
+          {/* KPI Cards: Each selected month + First-to-Last difference */}
+          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+            {activeMonths.map((m) => (
+              <KpiCard
+                key={m.monthCode}
+                title={`${m.monthName} Defects`}
+                value={m.total.toLocaleString()}
+                subtitle={`Month ${m.monthCode}`}
+                icon={Bug}
+                accent="blue"
+              />
+            ))}
+            {firstMonth && lastMonth && activeMonths.length >= 2 && (
+              <KpiCard
+                title={`${firstMonth.monthName.slice(0, 3)} to ${lastMonth.monthName.slice(
+                  0,
+                  3
+                )} Difference`}
+                value={compareDiff > 0 ? `+${compareDiff}` : compareDiff}
+                subtitle={pctText}
+                icon={compareDiff <= 0 ? TrendingDown : TrendingUp}
+                accent={compareDiff <= 0 ? 'emerald' : 'rose'}
+              />
+            )}
+          </section>
+
+          {/* Defect Summary Table */}
+          <section className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Defect Summary Table</h3>
+              </div>
+              <div className="hidden sm:flex items-center gap-3 text-xs">
+                <span className="inline-flex items-center gap-1 text-emerald-700">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Reduced
+                </span>
+                <span className="inline-flex items-center gap-1 text-rose-700">
+                  <span className="w-2.5 h-2.5 rounded-full bg-rose-500" /> Increased
+                </span>
+                <span className="inline-flex items-center gap-1 text-slate-600">
+                  <span className="w-2.5 h-2.5 rounded-full bg-slate-400" /> Unchanged
+                </span>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse [&_th]:border-r [&_th]:border-slate-800 [&_th:last-child]:border-r-0 [&_td]:border-r [&_td]:border-slate-200 [&_td:last-child]:border-r-0 [&_tbody_td]:h-9">
+                <thead className="bg-slate-900 text-white font-semibold text-xs sticky top-0 z-20">
+                  <tr>
+                    <th className="px-3 py-1.5">Month</th>
+                    {PAGE3_MODULES.map((mod) => (
+                      <th key={mod} className="px-3 py-1.5">
+                        {mod}
+                      </th>
+                    ))}
+                    <th className="px-3 py-1.5">Monthly Total</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {activeMonths.map((row) => (
+                    <tr key={row.monthCode} className="hover:bg-[#E6F3F6]/40 transition-colors">
+                      <td className="px-3 py-1 font-semibold text-slate-900">{row.monthName}</td>
+                      {PAGE3_MODULES.map((mod) => (
+                        <td key={mod} className="px-3 py-1 tabular-nums text-slate-700">
+                          {row.counts[mod] ?? 0}
+                        </td>
+                      ))}
+                      <td className="px-3 py-1 font-bold text-slate-900 tabular-nums bg-slate-50/60">
+                        {row.total.toLocaleString()}
+                      </td>
+                    </tr>
+                  ))}
+                  <tr className="bg-slate-100 font-bold text-slate-900 border-t-2 border-slate-300">
+                    <td className="px-3 py-1 text-slate-900">Grand Total</td>
+                    {PAGE3_MODULES.map((mod) => (
+                      <td key={mod} className="px-3 py-1 tabular-nums text-slate-900">
+                        {(summary?.grandTotalRow.counts[mod] ?? 0).toLocaleString()}
+                      </td>
+                    ))}
+                    <td className="px-3 py-1 tabular-nums text-blue-700 bg-blue-50/50">
+                      {(summary?.grandTotalRow.total ?? 0).toLocaleString()}
+                    </td>
+                  </tr>
+                  {changeRow && (
+                    <tr className="border-t border-slate-200 bg-white font-semibold">
+                      <td className="px-3 py-1 text-slate-700">{changeRow.label}</td>
+                      {PAGE3_MODULES.map((mod) => {
+                        const diff = changeRow.diffs[mod];
+                        const textClass =
+                          diff < 0
+                            ? 'text-emerald-700'
+                            : diff > 0
+                            ? 'text-rose-700'
+                            : 'text-slate-600';
+                        return (
+                          <td key={mod} className="px-3 py-1 tabular-nums">
+                            <span className={`text-xs ${textClass}`}>
+                              {diff > 0 ? `+${diff}` : diff}
+                            </span>
+                          </td>
+                        );
+                      })}
+                      <td className="px-3 py-1 tabular-nums">
+                        <span
+                          className={`text-xs ${
+                            changeRow.totalDiff < 0
+                              ? 'text-emerald-700'
+                              : changeRow.totalDiff > 0
+                              ? 'text-rose-700'
+                              : 'text-slate-700'
+                          }`}
+                        >
+                          {changeRow.totalDiff > 0 ? `+${changeRow.totalDiff}` : changeRow.totalDiff}
+                        </span>
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </>
+      )}
+    </div>
+  );
+}
