@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { LOCKED_EVENT } from '../utils/cloudSync';
+import { askForLockDetection, watchAway } from '../utils/awayLock';
 import { hideSplash, isLoginRemembered, LOCK_AFTER_MS, playSplash, rememberLogin } from '../utils/splash';
 
 type State = 'checking' | 'open' | 'locked' | 'offline';
@@ -51,22 +52,29 @@ export const LoginGate: React.FC<{ children: React.ReactNode }> = ({ children })
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [idle, setIdle] = useState(false); // locked after 3 minutes: the portal stays as it was behind the password page
+  const [idle, setIdle] = useState(''); // why the tab locked itself; the portal then stays as it was behind the password page
 
   const lock = useCallback(() => {
     rememberLogin(false);
     hideSplash();
-    setIdle(false);
+    setIdle('');
     setState('locked');
   }, []);
   const lockIdle = useCallback(() => {
     lock();
-    setIdle(true);
+    setIdle('Locked after 3 minutes without activity.');
   }, [lock]);
   useIdleLock(state === 'open', lockIdle);
+  useEffect(() => {
+    if (state !== 'open') return;
+    return watchAway(() => {
+      lock();
+      setIdle('Locked because the computer was locked or asleep.');
+    });
+  }, [state, lock]);
   const open = useCallback(() => {
     rememberLogin(true);
-    setIdle(false);
+    setIdle('');
     setState('open');
   }, []);
 
@@ -102,6 +110,7 @@ export const LoginGate: React.FC<{ children: React.ReactNode }> = ({ children })
       });
       if (res.ok) {
         setPassword('');
+        void askForLockDetection();
         playSplash();
         open();
       } else {
@@ -114,7 +123,7 @@ export const LoginGate: React.FC<{ children: React.ReactNode }> = ({ children })
   };
 
   // Always at the same place in the tree, so that filters, open popups and a running upload survive the lock
-  const portal = (state === 'open' || idle) && (
+  const portal = (state === 'open' || idle !== '') && (
     <div key="portal" {...(idle ? { inert: '' } : {})} style={idle ? { visibility: 'hidden' } : undefined}>{children}</div>
   );
   if (state === 'open' || state === 'checking') return <>{portal}{null}</>; // checking: the opening screen is shown
@@ -138,7 +147,7 @@ export const LoginGate: React.FC<{ children: React.ReactNode }> = ({ children })
           </div>
         ) : (
           <form onSubmit={logIn} className="mt-6">
-            {idle && <p role="status" className="mb-4 text-center text-sm text-slate-600">Locked after 3 minutes without activity.</p>}
+            {idle && <p role="status" className="mb-4 text-center text-sm text-slate-600">{idle}</p>}
             <label htmlFor="portal-password" className="block text-sm font-medium text-slate-700">Password</label>
             <div className="relative mt-1.5">
               <input
