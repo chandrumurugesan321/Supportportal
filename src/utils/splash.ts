@@ -1,8 +1,8 @@
-const SHOW_MS = 1500;
+const SHOW_MS = 3000; // two rounds of the dots (1.5 s each, index.html)
 let timer: number | undefined;
 
 /**
- * The opening screen (three dots, nothing else) for 1.5 seconds. It is in index.html, so it is there before the portal itself has loaded.
+ * The opening screen (three dots, nothing else) for 3 seconds. It is in index.html, so it is there before the portal itself has loaded.
  * Shown after the password, when the portal is opened or refreshed while logged in, and after a sheet was uploaded.
  */
 export const playSplash = (already = 0) => {
@@ -37,7 +37,7 @@ export const hideSplash = () => {
   if (el) el.style.display = 'none';
 };
 
-/** On opening the page: the time the portal needed to load is part of the 1.5 seconds, not added to them. */
+/** On opening the page: the time the portal needed to load is part of the 3 seconds, not added to them. */
 export const openWithSplash = () => {
   const paint = performance.getEntriesByName('first-contentful-paint')[0]?.startTime;
   playSplash(paint === undefined ? 1 : Math.max(1, performance.now() - paint));
