@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 
 const SHOWN = 6;
 
 /**
  * Line between the toolbar and a ticket table: the shown tickets by Ticket Status, plain text, count in ascending order.
- * The six biggest statuses; "Show more" at the right end lists all of them (the user's choice: no bar, no colours).
+ * The six biggest statuses; "Show more" at the right end lists all of them (the user's choice: no bar, no colours; the button is filled, to be seen at once).
  */
 export const TicketStatusCounts: React.FC<{ statuses: (string | undefined)[] }> = ({ statuses }) => {
   const [all, setAll] = useState(false);
@@ -30,9 +31,10 @@ export const TicketStatusCounts: React.FC<{ statuses: (string | undefined)[] }> 
           type="button"
           aria-expanded={all}
           onClick={() => setAll(!all)}
-          className="font-bold text-[#006B81] hover:underline cursor-pointer whitespace-nowrap shrink-0"
+          className="-my-0.5 h-6 pl-2.5 pr-1.5 inline-flex items-center gap-1 rounded-md bg-[#006B81] hover:bg-[#00586A] text-white font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
           {all ? 'Show less' : 'Show more'}
+          <ChevronDown className={`w-3.5 h-3.5 transition-transform ${all ? 'rotate-180' : ''}`} />
         </button>
       )}
     </div>
