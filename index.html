@@ -9,8 +9,8 @@
     <title>Tactive Support Dashboard</title>
     <link rel="preload" as="image" href="/tactive-logo.png" />
     <script>
-      // Not logged in on this browser: the password page comes first, without the opening screen (src/utils/splash.ts)
-      try { if (localStorage.getItem('portal_logged_in') !== '1') document.documentElement.classList.add('password-first'); } catch (e) {}
+      // No password typed in this tab yet: the password page comes first, without the opening screen (src/utils/splash.ts)
+      try { if (sessionStorage.getItem('portal_logged_in') !== '1') document.documentElement.classList.add('password-first'); } catch (e) {}
     </script>
     <style>
       /* Opening screen in the colours of the portal (sidebar, buttons), see src/utils/splash.ts */
@@ -20,23 +20,16 @@
       .password-first #splash { display: none; }
       #splash.done { opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility 0s .25s; }
       #splash div { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 16px; background: #F4F6F8; animation: splash-in .35s ease-out both; }
-      #splash img { width: min(300px, 60vw); height: auto; mix-blend-mode: multiply; }
-      /* The name with a line on each side: opening screen and password page (LoginGate.tsx) */
-      .portal-name { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 22px 0 0; font: 700 20px/1.3 Splash, "Segoe UI", sans-serif; letter-spacing: .1em; white-space: nowrap; text-transform: uppercase; color: #0F2530; }
+      /* The name with a line on each side: password page (LoginGate.tsx) */
+      .portal-name { display: flex; align-items: center; justify-content: center; gap: 11px; margin: 22px 0 0; font: 700 17px/1.3 Splash, "Segoe UI", sans-serif; letter-spacing: .1em; white-space: nowrap; text-transform: uppercase; color: #0F2530; }
       .portal-name em { font-style: normal; }
       .portal-name b { display: inline-block; }
       .portal-name b::first-letter { font-size: 1.45em; color: #006B81; }
-      .portal-name::before, .portal-name::after { content: ""; width: 38px; height: 2px; background: linear-gradient(90deg, transparent, #006B81); }
+      .portal-name::before, .portal-name::after { content: ""; width: 28px; height: 2px; background: linear-gradient(90deg, transparent, #006B81); }
       .portal-name::after { margin-left: -.1em; transform: scaleX(-1); }
-      .portal-name.small { font-size: 17px; gap: 11px; }
-      .portal-name.small::before, .portal-name.small::after { width: 28px; }
-      @media (max-width: 420px) { .portal-name, .portal-name.small { font-size: 16px; gap: 10px; } .portal-name::before, .portal-name::after, .portal-name.small::before, .portal-name.small::after { width: 18px; } }
-      /* After the password: only the dots, because the password page has just shown the logo and the name */
-      #splash.dots-only img, #splash.dots-only p { display: none; }
-      #splash.dots-only span { margin-top: 0; gap: 5px; }
-      #splash.dots-only i { width: 18px; height: 18px; }
-      #splash span { display: flex; gap: 3px; margin-top: 26px; }
-      #splash i { width: 11px; height: 11px; border-radius: 50%; background: #0F2530; animation: splash-dot 1.05s ease-in-out infinite both; }
+      @media (max-width: 420px) { .portal-name { font-size: 16px; gap: 10px; } .portal-name::before, .portal-name::after { width: 18px; } }
+      #splash span { display: flex; gap: 5px; }
+      #splash i { width: 18px; height: 18px; border-radius: 50%; background: #0F2530; animation: splash-dot 1.05s ease-in-out infinite both; }
       #splash i:nth-child(2) { background: #006B81; animation-delay: .17s; }
       #splash i:nth-child(3) { background: #3CC3DC; animation-delay: .34s; }
       @keyframes splash-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
@@ -48,10 +41,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   </head>
   <body class="bg-[#F4F7FC] text-slate-800 antialiased font-['Inter',sans-serif]">
-    <div id="splash" role="status">
+    <div id="splash" role="status" aria-label="Loading">
       <div>
-        <img src="/tactive-logo.png" width="720" height="240" alt="Tactive - Practising Values" />
-        <p class="portal-name"><em><b>Support</b> <b>Portal</b></em></p>
         <span aria-hidden="true"><i></i><i></i><i></i></span>
       </div>
     </div>

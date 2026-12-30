@@ -2,15 +2,14 @@ const SHOW_MS = 1500;
 let timer: number | undefined;
 
 /**
- * The opening screen (logo, "Support Portal") for 1.5 seconds. It is in index.html, so it is there before the portal itself has loaded.
+ * The opening screen (three dots, nothing else) for 1.5 seconds. It is in index.html, so it is there before the portal itself has loaded.
  * Shown after the password, when the portal is opened or refreshed while logged in, and after a sheet was uploaded.
  */
-export const playSplash = (already = 0, dotsOnly = false) => {
+export const playSplash = (already = 0) => {
   const el = document.getElementById('splash');
   if (!el) return;
   window.clearTimeout(timer);
   document.documentElement.classList.remove('password-first');
-  el.classList.toggle('dots-only', dotsOnly);
   if (!already) {
     // Start the animations from the beginning again
     el.classList.remove('done');
@@ -21,18 +20,15 @@ export const playSplash = (already = 0, dotsOnly = false) => {
   timer = window.setTimeout(() => el.classList.add('done'), Math.max(0, SHOW_MS - already));
 };
 
-// Remembers that this browser is logged in, only to decide what index.html shows first: the opening screen or the
-// password page. It gives no access; the server decides that.
+// Remembers that the password was typed in this tab: a refresh does not ask again, a new tab does (sessionStorage is
+// kept for each tab on its own). It gives no access to the data; the server decides that with the cookie.
 const HINT = 'portal_logged_in';
 export const isLoginRemembered = () => {
-  try { return localStorage.getItem(HINT) === '1'; } catch { return false; }
+  try { return sessionStorage.getItem(HINT) === '1'; } catch { return false; }
 };
 export const rememberLogin = (yes: boolean) => {
-  try { if (yes) localStorage.setItem(HINT, '1'); else localStorage.removeItem(HINT); } catch { /* storage switched off */ }
+  try { if (yes) sessionStorage.setItem(HINT, '1'); else sessionStorage.removeItem(HINT); } catch { /* storage switched off */ }
 };
-
-/** After the password: only the three dots, then the portal. */
-export const playDots = () => playSplash(0, true);
 
 /** Takes the opening screen away at once: the password page comes first, the opening screen after the password. */
 export const hideSplash = () => {

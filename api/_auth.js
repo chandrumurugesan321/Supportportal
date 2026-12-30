@@ -19,7 +19,8 @@ export const isPassword = text => passwordIsSet() && typeof text === 'string' &&
 
 export function loginCookie() {
   const until = String(Date.now() + DAYS * 86_400_000);
-  return `${COOKIE}=${until}.${sign(until)}; Path=/; Max-Age=${DAYS * 86_400}; HttpOnly; Secure; SameSite=Strict`;
+  // No Max-Age: the browser forgets it when it is closed. The signed date ends it after 7 days at the latest.
+  return `${COOKIE}=${until}.${sign(until)}; Path=/; HttpOnly; Secure; SameSite=Strict`;
 }
 
 /** False as well when no password is set: the data then stays closed. */

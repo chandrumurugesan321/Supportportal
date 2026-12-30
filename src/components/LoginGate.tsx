@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { LOCKED_EVENT } from '../utils/cloudSync';
-import { hideSplash, isLoginRemembered, playDots, playSplash, rememberLogin } from '../utils/splash';
+import { hideSplash, isLoginRemembered, playSplash, rememberLogin } from '../utils/splash';
 
 type State = 'checking' | 'open' | 'locked' | 'offline';
 
@@ -24,12 +24,12 @@ export const LoginGate: React.FC<{ children: React.ReactNode }> = ({ children })
   }, []);
 
   const check = useCallback(async () => {
+    if (!isLoginRemembered()) return lock(); // a new tab always asks for the password
     setState('checking');
     try {
       const res = await fetch('/api/login', { cache: 'no-store' });
       if (!res.ok) throw new Error();
       if (!(await res.json()).loggedIn) return lock();
-      if (!isLoginRemembered()) playSplash(); // not shown yet by index.html
       open();
     } catch {
       hideSplash();
@@ -55,7 +55,7 @@ export const LoginGate: React.FC<{ children: React.ReactNode }> = ({ children })
       });
       if (res.ok) {
         setPassword('');
-        playDots();
+        playSplash();
         open();
       } else {
         setError(res.status === 401 ? 'Wrong password. Try again.' : (await res.json()).error || 'Could not log in. Try again.');
@@ -73,7 +73,7 @@ export const LoginGate: React.FC<{ children: React.ReactNode }> = ({ children })
     <main className="min-h-screen bg-[#F4F6F8] flex items-center justify-center p-4">
       <div className="w-full max-w-sm bg-white rounded-2xl border border-slate-200 shadow-sm px-7 py-8">
         <img src="/tactive-logo.png" width={720} height={240} alt="Tactive - Practising Values" className="w-44 h-auto mx-auto" />
-        <h1 className="portal-name small"><em><b>Support</b> <b>Portal</b></em></h1>
+        <h1 className="portal-name"><em><b>Support</b> <b>Portal</b></em></h1>
         {state === 'offline' ? (
           <div className="mt-6 text-center">
             <p role="alert" className="text-sm text-slate-600">The portal did not answer. Check the network and try again.</p>
