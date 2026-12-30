@@ -16,7 +16,10 @@ import {
 } from 'lucide-react';
 import { useTickets, INITIAL_FILTERS } from '../context/TicketContext';
 import type { AgingBucket, Ticket as TicketT } from '../types/ticket';
-import { getYesterdayMidnight, isDefectNature, isSameDay } from '../utils/ticketMetrics';
+import { getYesterdayMidnight, hasTemporarySolution, isDefectNature, isSameDay } from '../utils/ticketMetrics';
+import { momentOf } from '../utils/officeCalendar';
+import { SUPPORT_TAT_EVENT, loadSupportTatData } from '../utils/supportTat';
+import { TEMP_SOL_EVENT, loadTempSolData } from '../utils/tempSolAnalysis';
 import { NatureChips } from '../components/NatureChips';
 import { KpiCard } from '../components/KpiCard';
 import { FILTER_CONTROL } from '../components/FilterControls';
@@ -151,19 +154,33 @@ export const DashboardPage: React.FC = () => {
     return { solved, pending: tickets.filter(t => !solved.some(s => s.dept === deptOf(t))) };
   }, [tickets]);
 
-  // Raised yesterday and a live stoppage: Priority Type in Tickets Details (as the card) or the Live Stoppage column in Support Analysis
+  // Live Stoppage first ticked yesterday, whatever the raised date (user), and those of them with a temp solution until now.
+  // The tick times come from the Support Live Stoppage TAT tab, the temp solutions from the Temp Sol Analysis tab.
+  const [stoppageTimes, setStoppageTimes] = useState(() => ({ ticks: loadSupportTatData(), tempSol: loadTempSolData() }));
+  useEffect(() => {
+    const load = () => setStoppageTimes({ ticks: loadSupportTatData(), tempSol: loadTempSolData() });
+    window.addEventListener(SUPPORT_TAT_EVENT, load);
+    window.addEventListener(TEMP_SOL_EVENT, load);
+    return () => {
+      window.removeEventListener(SUPPORT_TAT_EVENT, load);
+      window.removeEventListener(TEMP_SOL_EVENT, load);
+    };
+  }, []);
   const yesterdayStoppage = useMemo(() => {
     const day = getYesterdayMidnight();
-    const keyOf = (t: TicketT) => (t.ticketNo || '').trim().toLowerCase();
-    const inDetails = new Set(ticketsDetailsAll.filter(t => t.isLiveStoppage).map(keyOf));
-    const source = allSupportTickets.length > 0 ? allSupportTickets : tickets;
+    const keyOf = (no?: string) => (no || '').trim().toLowerCase();
+    const ticked = new Set(stoppageTimes.ticks?.rows.filter(r => isSameDay(momentOf(r.flagged), day)).map(r => keyOf(r.ticketNo)));
+    const solved = new Set(stoppageTimes.tempSol?.rows.map(r => keyOf(r.ticketNo)));
+    const list = (allSupportTickets.length > 0 ? allSupportTickets : tickets)
+      .filter(t => ticked.has(keyOf(t.ticketNo)))
+      .map(t => ({ ...t, isLiveStoppage: true }));
     return {
+      known: stoppageTimes.ticks !== null, // a sheet without the tab has no tick times
       label: day.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }),
-      list: source
-        .filter(t => isSameDay(t.raisedDate, day) && (t.isLiveStoppage || inDetails.has(keyOf(t))))
-        .map(t => ({ ...t, isLiveStoppage: true })),
+      list,
+      tempSol: list.filter(t => solved.has(keyOf(t.ticketNo)) || hasTemporarySolution(t)),
     };
-  }, [allSupportTickets, ticketsDetailsAll, tickets]);
+  }, [allSupportTickets, stoppageTimes, tickets]);
 
   // Previous week: from (today - 7 days) up to today
   const previousWeek = useMemo(() => {
@@ -335,18 +352,40 @@ export const DashboardPage: React.FC = () => {
             setActivePage('all-tickets');
           }}
           rightContent={
-            <button
-              type="button"
-              disabled={yesterdayStoppage.list.length === 0}
-              title={`Live stoppage tickets raised yesterday (${yesterdayStoppage.label}): click to see clients and tickets`}
-              onClick={e => {
-                e.stopPropagation(); // the card itself opens all live stoppages
-                openTicketList('Live Stoppage Received', `Yesterday (${yesterdayStoppage.label}) – Live Stoppage Received`, yesterdayStoppage.list);
-              }}
-              className="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 text-xs font-semibold tabular-nums whitespace-nowrap enabled:cursor-pointer enabled:hover:ring-1 enabled:hover:ring-rose-300"
-            >
-              Yesterday: {yesterdayStoppage.list.length}
-            </button>
+            yesterdayStoppage.known && (
+              <div className="flex flex-col items-end gap-1.5">
+                {[
+                  {
+                    name: 'Yesterday',
+                    list: yesterdayStoppage.list,
+                    title: `Live Stoppage ticked yesterday (${yesterdayStoppage.label})`,
+                    heading: 'Live Stoppage Received',
+                    look: 'bg-rose-50 text-rose-700 enabled:hover:ring-rose-300',
+                  },
+                  {
+                    name: 'Temp Sol Given',
+                    list: yesterdayStoppage.tempSol,
+                    title: `Live Stoppage ticked yesterday (${yesterdayStoppage.label}), temp solution given until now`,
+                    heading: 'Temp Sol Given',
+                    look: 'bg-[#E6F3F6] text-[#006B81] enabled:hover:ring-[#006B81]/40',
+                  },
+                ].map(chip => (
+                  <button
+                    key={chip.name}
+                    type="button"
+                    disabled={chip.list.length === 0}
+                    title={`${chip.title}: click to see clients and tickets`}
+                    onClick={e => {
+                      e.stopPropagation(); // the card itself opens all live stoppages
+                      openTicketList(chip.heading, `Yesterday (${yesterdayStoppage.label}) – ${chip.heading}`, chip.list);
+                    }}
+                    className={`px-1.5 py-0.5 rounded text-xs font-semibold tabular-nums whitespace-nowrap enabled:cursor-pointer enabled:hover:ring-1 ${chip.look}`}
+                  >
+                    {chip.name}: {chip.list.length}
+                  </button>
+                ))}
+              </div>
+            )
           }
         />
 
