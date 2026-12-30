@@ -17,6 +17,10 @@ export interface PortalBlobEntry {
   size: number;
 }
 
+/** The login has ended (or the password was changed): LoginGate then asks for the password again */
+export const LOCKED_EVENT = 'portal-locked';
+const locked = () => window.dispatchEvent(new CustomEvent(LOCKED_EVENT));
+
 const COMPRESS_FROM = 50 * 1024;
 
 /** Larger files are stored gzipped (about a tenth of the size). The calendar stays plain: make_as_on_sheet.py reads it. */
@@ -71,6 +75,7 @@ export async function uploadPortalJson(pathname: PortalBlobPath, data: unknown):
       headers: { 'Content-Type': blob.type },
       body: blob,
     });
+    if (res.status === 401) locked();
     if (!res.ok) throw new Error(`${res.status} ${(await res.text()).slice(0, 200)}`);
     return true;
   } catch (err) {
@@ -122,7 +127,8 @@ async function readManifest(): Promise<Manifest> {
     });
     if (!res.ok) return null;
     const json = await res.json();
-    if (!json?.ok || !json.files) return null;
+    if (json?.locked) locked();
+    if (!json?.ok || json.locked || !json.files) return null;
     return json.files as Record<string, PortalBlobEntry>;
   } catch {
     return null;

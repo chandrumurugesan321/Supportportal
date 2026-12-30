@@ -1,4 +1,5 @@
 import { put } from '@vercel/blob';
+import { STORE_ID, isLoggedIn } from './_auth.js';
 
 // Saves one file of the shared data: PUT /api/blob-upload?path=portal/x.json, the file itself as the body.
 // The server saves it, because a Blob store connected without BLOB_READ_WRITE_TOKEN (the present way of Vercel)
@@ -17,14 +18,14 @@ const ALLOWED_PATHS = new Set([
   'portal/support-tat.json',
   'portal/office-calendar.json',
 ]);
-// The name depends on the prefix typed when the store was connected in Vercel: BLOB (normal) or BLOB_READ_WRITE_TOKEN
-const STORE_ID = process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN_STORE_ID;
 const ALLOWED_TYPES = new Set(['application/json', 'application/gzip']);
 
 export default async function handler(req, res) {
   if (req.method !== 'PUT') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
+
+  if (!isLoggedIn(req)) return res.status(401).json({ error: 'Log in first' });
 
   try {
     let from = '';
