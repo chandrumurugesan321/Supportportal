@@ -1,5 +1,3 @@
-import { upload } from '@vercel/blob/client';
-
 export type PortalBlobPath =
   | 'portal/main-session.json'
   | 'portal/all-support.json'
@@ -68,12 +66,12 @@ export async function uploadPortalJson(pathname: PortalBlobPath, data: unknown):
   uploadsRunning++;
   try {
     const blob = await packJson(pathname, JSON.stringify(data));
-    await upload(pathname, blob, {
-      access: 'public',
-      handleUploadUrl: '/api/blob-upload',
-      contentType: blob.type,
-      multipart: blob.size > 4 * 1024 * 1024,
+    const res = await fetch(`/api/blob-upload?path=${encodeURIComponent(pathname)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': blob.type },
+      body: blob,
     });
+    if (!res.ok) throw new Error(`${res.status} ${(await res.text()).slice(0, 200)}`);
     return true;
   } catch (err) {
     console.warn(`[CloudSync] Failed to upload ${pathname}:`, err);

@@ -23,8 +23,8 @@ async function makeIndex() {
 }
 
 async function readIndex() {
-  // vercel_blob_rw_<store id>_<secret>
-  const storeId = (process.env.BLOB_READ_WRITE_TOKEN || '').split('_')[3];
+  // BLOB_STORE_ID = store_<store id>; older stores have only BLOB_READ_WRITE_TOKEN = vercel_blob_rw_<store id>_<secret>
+  const storeId = (process.env.BLOB_STORE_ID || '').replace(/^store_/, '') || (process.env.BLOB_READ_WRITE_TOKEN || '').split('_')[3];
   if (!storeId) return null;
   const url = `https://${storeId.toLowerCase()}.public.blob.vercel-storage.com/${INDEX}`;
   const res = await fetch(`${url}?t=${Date.now()}`, { cache: 'no-store' });

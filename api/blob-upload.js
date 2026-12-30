@@ -1,4 +1,8 @@
-import { handleUpload } from '@vercel/blob/client';
+import { put } from '@vercel/blob';
+
+// Saves one file of the shared data: PUT /api/blob-upload?path=portal/x.json, the file itself as the body.
+// The server saves it, because a Blob store connected without BLOB_READ_WRITE_TOKEN (the present way of Vercel)
+// cannot give the browser a permission of its own. Vercel accepts up to 4.5 MB here; the files are gzipped.
 
 const ALLOWED_PATHS = new Set([
   'portal/main-session.json',
@@ -13,35 +17,42 @@ const ALLOWED_PATHS = new Set([
   'portal/support-tat.json',
   'portal/office-calendar.json',
 ]);
+const ALLOWED_TYPES = new Set(['application/json', 'application/gzip']);
 
 export default async function handler(req, res) {
-  if (req.method !== 'POST') {
+  if (req.method !== 'PUT') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
   try {
-    const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
-    const jsonResponse = await handleUpload({
-      body,
-      request: req,
-      onBeforeGenerateToken: async (pathname) => {
-        if (!ALLOWED_PATHS.has(pathname)) {
-          throw new Error(`Unsupported upload path: ${pathname}`);
-        }
-        return {
-          allowedContentTypes: ['application/json', 'application/gzip'],
-          addRandomSuffix: false,
-          allowOverwrite: true,
-          cacheControlMaxAge: 0,
-        };
-      },
-      onUploadCompleted: async () => {
-        // Blobs are stored at deterministic paths with overwrite enabled
-      },
-    });
+    let from = '';
+    try {
+      from = new URL(req.headers.origin || '').host;
+    } catch {
+      // no origin: not sent by the portal page
+    }
+    if (!from || from !== (req.headers['x-forwarded-host'] || req.headers.host)) {
+      return res.status(403).json({ error: 'Uploads are accepted only from the portal' });
+    }
+    const path = new URL(req.url, 'http://portal').searchParams.get('path') || '';
+    if (!ALLOWED_PATHS.has(path)) return res.status(400).json({ error: `Unsupported upload path: ${path}` });
+    const contentType = req.headers['content-type'] || '';
+    if (!ALLOWED_TYPES.has(contentType)) return res.status(415).json({ error: `Unsupported type: ${contentType}` });
 
-    return res.status(200).json(jsonResponse);
+    const parts = [];
+    for await (const part of req) parts.push(part);
+    const body = Buffer.concat(parts);
+    if (body.length === 0) return res.status(400).json({ error: 'The file is empty' });
+
+    await put(path, body, {
+      access: 'public',
+      contentType,
+      addRandomSuffix: false,
+      allowOverwrite: true,
+      cacheControlMaxAge: 60,
+    });
+    return res.status(200).json({ ok: true });
   } catch (error) {
-    return res.status(400).json({ error: error?.message || 'Blob upload failed' });
+    return res.status(500).json({ error: error?.message || 'Blob upload failed' });
   }
 }
