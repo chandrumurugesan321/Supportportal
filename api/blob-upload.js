@@ -6,6 +6,7 @@ import { STORE_ID, isLoggedIn } from './_auth.js';
 // cannot give the browser a permission of its own. Vercel accepts up to 4.5 MB here; the files are gzipped.
 
 const ALLOWED_PATHS = new Set([
+  'portal/sheet.json',
   'portal/main-session.json',
   'portal/all-support.json',
   'portal/escalation-wednesday.json',

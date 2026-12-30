@@ -11,6 +11,22 @@ export type PortalBlobPath =
   | 'portal/support-tat.json'
   | 'portal/office-calendar.json';
 
+// These five files of one Dashboard Sheet are saved together as one file, so that every computer needs fewer requests
+// (Vercel counts each one). Only a sheet that has all five is saved this way. Otherwise each part is saved on its own,
+// and a part that is missing in the sheet keeps its older online copy. For each part the newer of the two copies counts.
+const SHEET_FILE = 'portal/sheet.json';
+const MAIN_PART: PortalBlobPath = 'portal/main-session.json';
+const SHEET_PARTS: PortalBlobPath[] = [
+  'portal/temp-sol-registry.json',
+  'portal/reopen-status.json',
+  'portal/temp-sol-analysis.json',
+  'portal/support-tat.json',
+  MAIN_PART,
+];
+// How long a part waits for the others: long while the sheet is still being read (its main part has not come yet)
+const WAIT_READING_MS = 30_000;
+const WAIT_REST_MS = 5_000;
+
 export interface PortalBlobEntry {
   url: string;
   uploadedAt: string;
@@ -24,7 +40,7 @@ const locked = () => window.dispatchEvent(new CustomEvent(LOCKED_EVENT));
 const COMPRESS_FROM = 50 * 1024;
 
 /** Larger files are stored gzipped (about a tenth of the size). The calendar stays plain: make_as_on_sheet.py reads it. */
-async function packJson(pathname: PortalBlobPath, json: string): Promise<Blob> {
+async function packJson(pathname: string, json: string): Promise<Blob> {
   const plain = new Blob([json], { type: 'application/json' });
   if (pathname === 'portal/office-calendar.json' || plain.size < COMPRESS_FROM || typeof CompressionStream === 'undefined') return plain;
   const packed = await new Response(plain.stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
@@ -66,10 +82,44 @@ function uploadEnded(): void {
   }, 300);
 }
 
-export async function uploadPortalJson(pathname: PortalBlobPath, data: unknown): Promise<boolean> {
+export function uploadPortalJson(pathname: PortalBlobPath, data: unknown): Promise<boolean> {
+  const json = JSON.stringify(data);
+  return SHEET_PARTS.includes(pathname) ? holdPart(pathname, json) : saveFile(pathname, json);
+}
+
+interface HeldPart { json: string; done: (saved: boolean) => void }
+let held = new Map<PortalBlobPath, HeldPart>();
+let holdTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Keeps the parts of a sheet until all are there, then saves them. */
+function holdPart(pathname: PortalBlobPath, json: string): Promise<boolean> {
+  return new Promise(done => {
+    held.get(pathname)?.done(false); // replaced by a newer one before it was saved
+    held.set(pathname, { json, done });
+    clearTimeout(holdTimer);
+    const alone = pathname === MAIN_PART && held.size === 1; // a change in the portal, not a sheet
+    if (alone || held.size === SHEET_PARTS.length) void saveHeld();
+    else holdTimer = setTimeout(() => void saveHeld(), held.has(MAIN_PART) ? WAIT_REST_MS : WAIT_READING_MS);
+  });
+}
+
+async function saveHeld(): Promise<void> {
+  const parts = held;
+  held = new Map();
+  if (parts.size === SHEET_PARTS.length) {
+    const json = `{${SHEET_PARTS.map(p => `${JSON.stringify(p)}:${parts.get(p)!.json}`).join(',')}}`;
+    if (await saveFile(SHEET_FILE, json)) {
+      parts.forEach(part => part.done(true));
+      return;
+    }
+  }
+  parts.forEach((part, p) => void saveFile(p, part.json).then(part.done));
+}
+
+async function saveFile(pathname: string, json: string): Promise<boolean> {
   uploadsRunning++;
   try {
-    const blob = await packJson(pathname, JSON.stringify(data));
+    const blob = await packJson(pathname, json);
     const res = await fetch(`/api/blob-upload?path=${encodeURIComponent(pathname)}`, {
       method: 'PUT',
       headers: { 'Content-Type': blob.type },
@@ -129,13 +179,41 @@ async function readManifest(): Promise<Manifest> {
     const json = await res.json();
     if (json?.locked) locked();
     if (!json?.ok || json.locked || !json.files) return null;
-    return json.files as Record<string, PortalBlobEntry>;
+    return withSheetParts(json.files as Record<string, PortalBlobEntry>);
   } catch {
     return null;
   }
 }
 
-export async function fetchPortalJson<T>(url: string): Promise<T | null> {
+/** Lists the parts inside the common file like files of their own, where they are newer than the single file. */
+function withSheetParts(files: Record<string, PortalBlobEntry>): Record<string, PortalBlobEntry> {
+  const sheet = files[SHEET_FILE];
+  if (!sheet) return files;
+  const all = { ...files };
+  for (const part of SHEET_PARTS) {
+    const single = files[part];
+    if (!single || new Date(sheet.uploadedAt).getTime() > new Date(single.uploadedAt).getTime()) {
+      all[part] = { ...sheet, url: `${sheet.url}#${part}` };
+    }
+  }
+  return all;
+}
+
+let sheetFile: { url: string; at: number; data: Promise<Record<string, unknown> | null> } | null = null;
+
+export async function fetchPortalJson<T>(address: string): Promise<T | null> {
+  const [url, part] = address.split('#');
+  if (!part) return download<T>(url);
+  // One download for all its parts
+  if (!sheetFile || sheetFile.url !== url || Date.now() - sheetFile.at > 60_000) {
+    sheetFile = { url, at: Date.now(), data: download<Record<string, unknown>>(url) };
+  }
+  const sheet = await sheetFile.data;
+  if (!sheet) sheetFile = null; // failed: the next part tries again
+  return (sheet?.[part] as T) ?? null;
+}
+
+async function download<T>(url: string): Promise<T | null> {
   try {
     const separator = url.includes('?') ? '&' : '?';
     const res = await fetch(`${url}${separator}t=${Date.now()}`, {
