@@ -17,6 +17,8 @@ const ALLOWED_PATHS = new Set([
   'portal/support-tat.json',
   'portal/office-calendar.json',
 ]);
+// The name depends on the prefix typed when the store was connected in Vercel: BLOB (normal) or BLOB_READ_WRITE_TOKEN
+const STORE_ID = process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN_STORE_ID;
 const ALLOWED_TYPES = new Set(['application/json', 'application/gzip']);
 
 export default async function handler(req, res) {
@@ -46,6 +48,7 @@ export default async function handler(req, res) {
 
     await put(path, body, {
       access: 'public',
+      storeId: STORE_ID,
       contentType,
       addRandomSuffix: false,
       allowOverwrite: true,

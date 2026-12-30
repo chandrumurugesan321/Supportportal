@@ -4,9 +4,11 @@ import { list, put } from '@vercel/blob';
 // portal. The list is now kept in a small file: reading it is a simple operation (10,000 a month). It is made again
 // only after an upload (POST), or when it does not exist yet.
 const INDEX = 'portal/index.json';
+// The name depends on the prefix typed when the store was connected in Vercel: BLOB (normal) or BLOB_READ_WRITE_TOKEN
+const STORE_ID = process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN_STORE_ID;
 
 async function makeIndex() {
-  const { blobs } = await list({ prefix: 'portal/' });
+  const { blobs } = await list({ prefix: 'portal/', storeId: STORE_ID });
   const files = {};
   for (const blob of blobs) {
     if (blob.pathname === INDEX) continue;
@@ -14,6 +16,7 @@ async function makeIndex() {
   }
   await put(INDEX, JSON.stringify(files), {
     access: 'public',
+    storeId: STORE_ID,
     contentType: 'application/json',
     addRandomSuffix: false,
     allowOverwrite: true,
@@ -23,8 +26,8 @@ async function makeIndex() {
 }
 
 async function readIndex() {
-  // BLOB_STORE_ID = store_<store id>; older stores have only BLOB_READ_WRITE_TOKEN = vercel_blob_rw_<store id>_<secret>
-  const storeId = (process.env.BLOB_STORE_ID || '').replace(/^store_/, '') || (process.env.BLOB_READ_WRITE_TOKEN || '').split('_')[3];
+  // STORE_ID = store_<store id>; older stores have only BLOB_READ_WRITE_TOKEN = vercel_blob_rw_<store id>_<secret>
+  const storeId = (STORE_ID || '').replace(/^store_/, '') || (process.env.BLOB_READ_WRITE_TOKEN || '').split('_')[3];
   if (!storeId) return null;
   const url = `https://${storeId.toLowerCase()}.public.blob.vercel-storage.com/${INDEX}`;
   const res = await fetch(`${url}?t=${Date.now()}`, { cache: 'no-store' });
