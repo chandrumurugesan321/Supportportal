@@ -640,4 +640,5 @@ Pushed to GitHub `Gobinath1008/Support-portal` → `main`:
 - 30 Dec: the dots shook at the start: the opening screen still slid up 8 px in the first 0.35 s (made for the logo). It only fades in now.
 - 30 Dec: only one eye in the password box: the one Microsoft Edge adds by itself is hidden (`::-ms-reveal`).
 - 30 Dec: the dots also jumped 3 px to the left when the loaded portal got its scrollbar behind them (seen only with a sheet loaded). The opening screen now has the full window width, so they stay in place.
+- 30 Dec: a tab locks itself after 3 minutes without mouse, keyboard or touch (user). The portal stays as it was behind the password page (page, filters, running upload), so the work goes on after the password. Each tab counts on its own; the time is also kept in `sessionStorage`, so a tab restored later asks as well.
 - Office Calendar has no name box and no password: anybody who can open the portal can change it. The history shows what was changed and when.

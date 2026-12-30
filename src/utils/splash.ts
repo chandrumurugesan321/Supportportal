@@ -21,13 +21,15 @@ export const playSplash = (already = 0) => {
 };
 
 // Remembers that the password was typed in this tab: a refresh does not ask again, a new tab does (sessionStorage is
-// kept for each tab on its own). It gives no access to the data; the server decides that with the cookie.
+// kept for each tab on its own). The value is the time of the last activity: after LOCK_AFTER_MS without any, the tab
+// asks again (index.html has the same limit). It gives no access to the data; the server decides that with the cookie.
+export const LOCK_AFTER_MS = 3 * 60_000;
 const HINT = 'portal_logged_in';
 export const isLoginRemembered = () => {
-  try { return sessionStorage.getItem(HINT) === '1'; } catch { return false; }
+  try { return Date.now() - Number(sessionStorage.getItem(HINT)) < LOCK_AFTER_MS; } catch { return false; }
 };
 export const rememberLogin = (yes: boolean) => {
-  try { if (yes) sessionStorage.setItem(HINT, '1'); else sessionStorage.removeItem(HINT); } catch { /* storage switched off */ }
+  try { if (yes) sessionStorage.setItem(HINT, String(Date.now())); else sessionStorage.removeItem(HINT); } catch { /* storage switched off */ }
 };
 
 /** Takes the opening screen away at once: the password page comes first, the opening screen after the password. */

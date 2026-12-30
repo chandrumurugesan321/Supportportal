@@ -1,9 +1,48 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { LOCKED_EVENT } from '../utils/cloudSync';
-import { hideSplash, isLoginRemembered, playSplash, rememberLogin } from '../utils/splash';
+import { hideSplash, isLoginRemembered, LOCK_AFTER_MS, playSplash, rememberLogin } from '../utils/splash';
 
 type State = 'checking' | 'open' | 'locked' | 'offline';
+
+/** Calls onIdle when nobody has used the mouse, keyboard or touch screen in this tab for LOCK_AFTER_MS. */
+const useIdleLock = (active: boolean, onIdle: () => void) => {
+  useEffect(() => {
+    if (!active) return;
+    let last = Date.now();
+    let saved = last;
+    let at = '';
+    const check = () => {
+      if (Date.now() - last < LOCK_AFTER_MS) return true;
+      onIdle();
+      return false;
+    };
+    const used = (e: Event) => {
+      if (e instanceof PointerEvent && e.type === 'pointermove') {
+        // Browsers also send a move when only the page under a resting mouse has changed
+        const now = `${e.screenX},${e.screenY}`;
+        const moved = at !== '' && at !== now;
+        at = now;
+        if (!moved) return;
+      }
+      if (!check()) return; // the computer slept: the time was over before this movement
+      last = Date.now();
+      if (last - saved > 1000) {
+        saved = last;
+        rememberLogin(true);
+      }
+    };
+    const events = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchmove'];
+    events.forEach(name => window.addEventListener(name, used, { capture: true, passive: true }));
+    document.addEventListener('visibilitychange', check);
+    const timer = window.setInterval(check, 2000);
+    return () => {
+      events.forEach(name => window.removeEventListener(name, used, { capture: true }));
+      document.removeEventListener('visibilitychange', check);
+      window.clearInterval(timer);
+    };
+  }, [active, onIdle]);
+};
 
 /** Shows the portal only after the team's common password. The server checks it and gives the data only then (api/_auth.js). */
 export const LoginGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -12,14 +51,22 @@ export const LoginGate: React.FC<{ children: React.ReactNode }> = ({ children })
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [idle, setIdle] = useState(false); // locked after 3 minutes: the portal stays as it was behind the password page
 
   const lock = useCallback(() => {
     rememberLogin(false);
     hideSplash();
+    setIdle(false);
     setState('locked');
   }, []);
+  const lockIdle = useCallback(() => {
+    lock();
+    setIdle(true);
+  }, [lock]);
+  useIdleLock(state === 'open', lockIdle);
   const open = useCallback(() => {
     rememberLogin(true);
+    setIdle(false);
     setState('open');
   }, []);
 
@@ -66,11 +113,19 @@ export const LoginGate: React.FC<{ children: React.ReactNode }> = ({ children })
     setBusy(false);
   };
 
-  if (state === 'open') return <>{children}</>;
-  if (state === 'checking') return null; // the opening screen, or an empty page before the password page
+  // Always at the same place in the tree, so that filters, open popups and a running upload survive the lock
+  const portal = (state === 'open' || idle) && (
+    <div key="portal" {...(idle ? { inert: '' } : {})} style={idle ? { visibility: 'hidden' } : undefined}>{children}</div>
+  );
+  if (state === 'open' || state === 'checking') return <>{portal}{null}</>; // checking: the opening screen is shown
 
-  return (
-    <main className="min-h-screen bg-[#F4F6F8] flex items-center justify-center p-4">
+  return <>
+    {portal}
+    <main
+      key="login"
+      onKeyDown={e => e.stopPropagation()} // not to the shortcuts of the portal behind it
+      className="fixed inset-0 z-[900] overflow-auto bg-[#F4F6F8] flex items-center justify-center p-4"
+    >
       <div className="w-full max-w-sm bg-white rounded-2xl border border-slate-200 shadow-sm px-7 py-8">
         <img src="/tactive-logo.png" width={720} height={240} alt="Tactive - Practising Values" className="w-44 h-auto mx-auto" />
         <h1 className="portal-name"><em><b>Support</b> <b>Portal</b></em></h1>
@@ -83,6 +138,7 @@ export const LoginGate: React.FC<{ children: React.ReactNode }> = ({ children })
           </div>
         ) : (
           <form onSubmit={logIn} className="mt-6">
+            {idle && <p role="status" className="mb-4 text-center text-sm text-slate-600">Locked after 3 minutes without activity.</p>}
             <label htmlFor="portal-password" className="block text-sm font-medium text-slate-700">Password</label>
             <div className="relative mt-1.5">
               <input
@@ -119,5 +175,5 @@ export const LoginGate: React.FC<{ children: React.ReactNode }> = ({ children })
         )}
       </div>
     </main>
-  );
+  </>;
 };

@@ -9,8 +9,8 @@
     <title>Tactive Support Dashboard</title>
     <link rel="preload" as="image" href="/tactive-logo.png" />
     <script>
-      // No password typed in this tab yet: the password page comes first, without the opening screen (src/utils/splash.ts)
-      try { if (sessionStorage.getItem('portal_logged_in') !== '1') document.documentElement.classList.add('password-first'); } catch (e) {}
+      // No password typed in this tab yet, or nothing done in it for 3 minutes: the password page comes first, without the opening screen (src/utils/splash.ts)
+      try { if (!(Date.now() - Number(sessionStorage.getItem('portal_logged_in')) < 180000)) document.documentElement.classList.add('password-first'); } catch (e) {}
     </script>
     <style>
       /* Opening screen in the colours of the portal (sidebar, buttons), see src/utils/splash.ts */
